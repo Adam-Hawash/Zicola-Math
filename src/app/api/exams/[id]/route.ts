@@ -186,6 +186,12 @@ export async function PUT(
     const body = await request.json()
     const { title, content, grade, questions, models, modelMode, fixedModel } = body
 
+    /* (وN11) الكتابة للأدمن بس — نفس بوابة PATCH (كانت مفتوحة لأي حد يعدل أسئلة
+       وامتحانات من غير صلاحية — نفس إصلاح DELETE في منصة جينيوس ر22) */
+    if (!(await isAdmin(body && body.adminId))) {
+      return NextResponse.json({ error: 'غير مسموح' }, { status: 401 })
+    }
+
     const existing = await db.exam.findUnique({ where: { id } })
     if (!existing) {
       return NextResponse.json({ error: 'الامتحان غير موجود' }, { status: 404 })
@@ -220,6 +226,12 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params
+
+    /* (وN11) الحذف للأدمن بس — نفس بوابة PATCH (اللوحة بتبعت adminId في الـ query) */
+    const adminOk11 = await isAdmin(new URL(_request.url).searchParams.get('adminId'))
+    if (!adminOk11) {
+      return NextResponse.json({ error: 'غير مصرح' }, { status: 403 })
+    }
 
     const existing = await db.exam.findUnique({ where: { id } })
     if (!existing) {
