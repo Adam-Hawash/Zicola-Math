@@ -310,19 +310,32 @@ export async function POST(request: NextRequest) {
       })
     })
 
-    /* (و44) إشعار للطلاب المستهدفين: امتحان جديد */
+    /* (وN11) حارس الإشعارات للامتحان المجدول في المستقبل — يُحسب مرة واحدة قبل الرد
+       (نفس نمط واجب منصة مستر شريف وN21 — الأصل ر21 من Math Genius) */
+    var exScheduledFuture = false
     try {
-      var nIds: string[] = []
-      try { var tp = JSON.parse(targetIds); if (Array.isArray(tp)) nIds = tp.filter(Boolean) } catch (e) {}
-      /* (و45) await — الإشعار بيتكتب قبل الرد */
-        try { await notifyStudents({ studentIds: nIds, grade: String(grade || ''), type: 'exam', title: '📝 امتحان جديد: ' + String(title), body: 'دخل من تاب الامتحانات وحل دلوقتي' }) } catch (nE) {}
-        /* (2026-ص5) إشعار ولي الأمر بالمحتوى الجديد — تيجي على ولي الأمر وللطالب */
-        try { await notifyParentsOfNewContent({ studentIds: nIds, grade: String(grade || ''), kind: 'exam', title: String(title), body: 'اتبعت امتحان جديد — تابع مع ابني/بنتي من شاشة ولي الأمر' }) } catch (npE) {}
+      if (scheduledDate && scheduledDate.getTime() > Date.now() + 60 * 1000) exScheduledFuture = true
+    } catch (sfE) {}
+
+    /* (و44) إشعار للطلاب المستهدفين: امتحان جديد
+       (وN11) الامتحان المجدول في المستقبل ممنوع يبعت «امتحان جديد» لحظة الإنشاء —
+       الإشعارات بتتخطى للمستقبلي بس، والفوري/الماضي بيبعت زي ما هو */
+    try {
+      if (!exScheduledFuture) {
+        var nIds: string[] = []
+        try { var tp = JSON.parse(targetIds); if (Array.isArray(tp)) nIds = tp.filter(Boolean) } catch (e) {}
+        /* (و45) await — الإشعار بيتكتب قبل الرد */
+          try { await notifyStudents({ studentIds: nIds, grade: String(grade || ''), type: 'exam', title: '📝 امتحان جديد: ' + String(title), body: 'دخل من تاب الامتحانات وحل دلوقتي' }) } catch (nE) {}
+          /* (2026-ص5) إشعار ولي الأمر بالمحتوى الجديد — تيجي على ولي الأمر وللطالب */
+          try { await notifyParentsOfNewContent({ studentIds: nIds, grade: String(grade || ''), kind: 'exam', title: String(title), body: 'اتبعت امتحان جديد — تابع مع ابني/بنتي من شاشة ولي الأمر' }) } catch (npE) {}
+      }
     } catch (nE) {}
 
     /* (2026-و97) إشعار فوري لولي الأمر: امتحان جديد نزل على ابنه —
-       fire-and-forget بعد الرد (الطالب واخد إشعاره فوق من notifyStudents) */
+       fire-and-forget بعد الرد (الطالب واخد إشعاره فوق من notifyStudents)
+       (وN11) نفس الحارس للمجدول في المستقبل */
     try {
+      if (!exScheduledFuture) {
       var ex97 = exam as any
       after(async function () {
         try {
@@ -337,6 +350,7 @@ export async function POST(request: NextRequest) {
           })
         } catch (e97) { console.error('[exam-post] parent posted notify error (ignored):', e97) }
       })
+      }
     } catch (e97) { console.error('[exam-post] after() setup error (ignored):', e97) }
 
     return NextResponse.json({ message: 'Exam added', exam }, { status: 201 })
