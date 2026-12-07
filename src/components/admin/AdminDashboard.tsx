@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { RejectedStudentsPanel } from './RejectedStudentsPanel'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -25,7 +26,7 @@ import {
   PlayCircle, Pause, Film, Search, FileDown, PictureInPicture2, Save, Sparkles, Wallet,
   Video as VideoIcon, LinkIcon, MonitorPlay, Send,
   MessageCircle, Copy,
-  ChevronLeft, CheckCircle2, Smartphone, RotateCcw, ShieldCheck, Monitor, Tablet, Flag, GraduationCap, UsersRound, PieChart, BookOpen, ChevronDown, Wrench,
+  ChevronLeft, CheckCircle2, Smartphone, RotateCcw, ShieldCheck, ShieldBan, Monitor, Tablet, Flag, GraduationCap, UsersRound, PieChart, BookOpen, ChevronDown, Wrench,
   Layers, ChevronUp, EyeOff, Swords, Lightbulb
 } from 'lucide-react'
 /* (ر20 — منقول من منصة مستر شريف) معلومة اليوم / حكمة اليوم — لوحة المستر */
@@ -447,6 +448,7 @@ export function AdminDashboard() {
         <Tabs value={adminTab} onValueChange={setAdminTab} className="space-y-6">
           <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/50 p-1">
             <TabsTrigger value="students" className="text-xs sm:text-sm gap-1"><Users className="h-4 w-4" /><span className="hidden sm:inline">{T('الطلاب', 'Students')}</span></TabsTrigger>
+            <TabsTrigger value="rejected-students" className="text-xs sm:text-sm gap-1 text-red-600 dark:text-red-400"><ShieldBan className="h-4 w-4" /><span className="hidden sm:inline">{T('المرفوضين', 'Rejected')}</span></TabsTrigger>
             {/* (2026-ز19) تاب أولياء الأمور — مين موجود ومين ابنه — زي وائل */}
             <TabsTrigger value="parents" className="text-xs sm:text-sm gap-1"><UserCheck className="h-4 w-4" /><span className="hidden sm:inline">{T('أولياء الأمور', 'Parents')}</span></TabsTrigger>
             {/* (2026-و29) تاب المجموعات — طلب المستر: تقسيم الطلاب مجموعات بأسماء الأيام */}
@@ -479,6 +481,7 @@ export function AdminDashboard() {
           </TabsList>
 
           <TabsContent value="students"><StudentsManager onStatsRefresh={fetchStats} onViewImage={setImageModalSrc} /></TabsContent>
+          <TabsContent value="rejected-students"><RejectedStudentsPanel onStatsRefresh={fetchStats} /></TabsContent>
           {/* (2026-ز19) تاب أولياء الأمور */}
           <TabsContent value="parents"><ParentsManager adminId={(currentAdmin && currentAdmin.id) || ''} /></TabsContent>
           {/* (2026-و29) تاب المجموعات */}
