@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { NextRequest, NextResponse, after } from 'next/server'
 import { db, withRetry } from '@/lib/db'
+import { verifyAdminRequest } from '@/lib/admin-session'
 // (2026-و16) self-heal خلفي: تسليمات الواجب القديمة الناقصة التصحيح بتتصحح
 // تلقائيًا بنفس مسار الذكاء الاصطناعي الحاسم — البادج مش بيفضل معلق للأبد
 import { gradesLookPending, questionsHaveWriting } from '@/lib/regrade-core'
@@ -76,6 +77,16 @@ export async function GET(request: NextRequest) {
 
       if (!hwInfo) {
         return NextResponse.json({ error: 'Homework not found' }, { status: 404 })
+      }
+
+      /* (وN8) وضع الأدمن (homeworkId من غير studentId) بيرجّع إجابات كل
+         الطلاب بالأسماء — جلسة أدمن موقعة إلزامية. وضع فحص الطالب
+         (studentId + homeworkId) بيفلتر على الطالب ده بس ويفضل شغال */
+      if (!studentId) {
+        var adminHw = await verifyAdminRequest()
+        if (!adminHw) {
+          return NextResponse.json({ error: 'غير مصرح — تسجيل دخول الأدمن مطلوب' }, { status: 401 })
+        }
       }
 
       // Get all results for this homework using RAW SQL with answers + stored writing verdicts

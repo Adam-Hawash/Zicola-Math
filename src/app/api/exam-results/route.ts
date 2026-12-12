@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { NextRequest, NextResponse, after } from 'next/server'
 import { db } from '@/lib/db'
+import { verifyAdminRequest } from '@/lib/admin-session'
 import { gradeImageAnswer, gradeTextAnswer, extractImageMediaIds } from '@/lib/ai-image-grader'
 import { gradesLookPending, questionsHaveWriting } from '@/lib/regrade-core'
 import { finishPendingForExamResult } from '@/lib/finish-pending'
@@ -150,6 +151,14 @@ export async function GET(request: NextRequest) {
   // Admin mode: results for a specific exam with full per-student answer review
   if (!examId) {
     return NextResponse.json({ error: 'examId required' }, { status: 400 })
+  }
+
+  /* (وN8) وضع الأدمن (examId من غير studentId) بيرجّع إجابات كل الطلاب
+     بالأسماء والأرقام — جلسة أدمن موقعة إلزامية. فحص الطالب
+     (studentId + examId) بيرجع نتيجته هو بس وبيفضل شغال */
+  var adminExam = await verifyAdminRequest()
+  if (!adminExam) {
+    return NextResponse.json({ error: 'غير مصرح — تسجيل دخول الأدمن مطلوب' }, { status: 401 })
   }
 
   try {

@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sweepAssignmentNotifications } from '@/lib/assignment-notify'
 import { db } from '@/lib/db'
+import { verifyAdminRequest } from '@/lib/admin-session'
 
 /* (2026-و97) تشخيص سلسلة الإشعارات — بيكشف بالظبط وين اللي بيتقطع:
    الجداول موجودة؟ شكلها صح؟ فيه أولياء أمور؟ فيه اشتراكات push؟
@@ -78,7 +79,14 @@ async function diag(): Promise<NextResponse> {
 export async function GET(request: NextRequest) {
   try {
     var url = new URL(request.url)
-    if (url.searchParams.get('diag') === '1') return diag()
+    if (url.searchParams.get('diag') === '1') {
+      /* (وN8) تشخيص الإشعارات بيعرض عينات من بيانات الطلاب (مقنّعة) — للأدمن بس */
+      var adminDiag = await verifyAdminRequest()
+      if (!adminDiag) {
+        return NextResponse.json({ error: 'غير مصرح — تسجيل دخول الأدمن مطلوب' }, { status: 401 })
+      }
+      return diag()
+    }
     var force = url.searchParams.get('force') === '1'
     var stats = await sweepAssignmentNotifications({ force: force })
     return NextResponse.json({ ok: true, sweptAt: new Date().toISOString(), ...stats })

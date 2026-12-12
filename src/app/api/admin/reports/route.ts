@@ -23,6 +23,7 @@
    ============================================================ */
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { verifyAdminRequest } from '@/lib/admin-session'
 /* (توحيد الصفوف) المرجع الموحد بدل النسخة المحلية اللي كانت بتقطّع
    أسماء صفوف الابتدائي («الخامسة الابتدائي» بتبقى «الخامس») */
 import { gradeVariants, normalizeGrade } from '@/lib/grade-names'
@@ -56,6 +57,11 @@ function examPassed(score: number, maxScore: number, passScore: number): boolean
 
 export async function GET(request: NextRequest) {
   try {
+    /* (وN8) تقارير الطلاب بالأسماء والدرجات — للأدمن بس */
+    var adminRep = await verifyAdminRequest()
+    if (!adminRep) {
+      return NextResponse.json({ error: 'غير مصرح — تسجيل دخول الأدمن مطلوب' }, { status: 401 })
+    }
     const { searchParams } = new URL(request.url)
     const type = searchParams.get('type') || 'student'
 

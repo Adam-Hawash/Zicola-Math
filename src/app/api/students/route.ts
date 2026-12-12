@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { gradeWhere, storeGrade, displayGrade } from '@/lib/grade-names'
 import { db, safeWrite } from '@/lib/db'
 import { makeLibsqlClient, ensureSchema } from '@/lib/ensure-schema'
+import { verifyAdminRequest } from '@/lib/admin-session'
 
 // ============================================================
 // نظام ربط الجهاز — إصدار 5 (البساطة نفسها)
@@ -97,7 +98,16 @@ function pickDeviceIds(candidates: string[]): { uuid: string; fp: string; uuids:
     var c = candidates[i]
     if (!c) continue
     if (c.indexOf('dev_') === 0) { if (uuids.indexOf(c) === -1) uuids.push(c) }
-    else if (c.indexOf('dv3_') === 0) { if (dv3.indexOf(c) === -1) dv3.push(c) }
+    else if (
+      c.indexOf('dv3_') === 0 ||
+      /* (وN8) البصمات المستقرة الجديدة dv3g_/dv3s_ بتتحسب عيلة البصمة —
+         عشان نفس الجهاز يتعرف عليه حتى لو الكانفس/GPU أو الزوم غيروا
+         البصمة الكاملة بعد تحديث المتصفح */
+      c.indexOf('dv3g_') === 0 ||
+      c.indexOf('dv3s_') === 0
+    ) {
+      if (dv3.indexOf(c) === -1) dv3.push(c)
+    }
     else if (c.indexOf('dv2_') === 0) { if (dv2.indexOf(c) === -1) dv2.push(c) }
   }
   return { uuid: uuids[0] || '', fp: (dv3[0] || dv2[0] || ''), uuids: uuids, dv3: dv3, dv2: dv2 }
@@ -137,7 +147,7 @@ function traitsMatchSameDevice(stored: Record<string, string> | null, fresh: Rec
   for (var j = 0; j < keys.length; j++) {
     if (String(stored[keys[j]] || '') === String(fresh[keys[j]] || '')) hit++
   }
-  return hit / keys.length >= 0.7
+  return hit / keys.length >= 0.55
 }
 
 var LEGACY_IDS = ['null', 'undefined', 'dev_null', 'none', '']
@@ -150,6 +160,29 @@ function cleanId(v: any): string {
 var DEVICE_TYPES = ['mobile', 'tablet', 'computer']
 function pickDeviceType(v: any): string {
   return typeof v === 'string' && DEVICE_TYPES.indexOf(v) !== -1 ? v : ''
+}
+
+/* (وN8) إخفاء الحساس من ردود الطالب — كلمة السر ومكوّنات الجهاز
+   عمرها ما ترجع للطالب/لأي حد مش أدمن (كانوا بيتسربوا في رد الدخول) */
+function safeStudentOut(s: any): any {
+  if (!s) return s
+  return {
+    id: s.id,
+    name: s.name,
+    phone: s.phone,
+    grade: s.grade,
+    status: s.status,
+    parentName: s.parentName || '',
+    parentPhone: s.parentPhone || '',
+    isPaidAccess: !!s.isPaidAccess,
+    loginCount: s.loginCount || 0,
+    lastLogin: s.lastLogin || null,
+    deviceType: s.deviceType || '',
+    createdAt: s.createdAt,
+    updatedAt: s.updatedAt,
+    watchedVideoCount: 0,
+    _count: s._count,
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -335,12 +368,13 @@ export async function GET(request: NextRequest) {
               { status: 403 }
             )
           } else {
-            // ---------- نفس الجهاز اتأكد → دخول + نحدّث بيانات الربط لو اتغيرت ----------
-            // مسح بيانات المتصفح / تحديث المتصفح بيغير الهوية أو البصمة —
-            // بنحدّثها عشان الطالب ما يتحجبش غلط بعدين (نفس الجهاز فعلًا)
+            // ---------- نفس الجهاز اتأكد → دخول + شفاء ذاتي للربط ----------
+            // (وN8) الشفاء الذاتي الكامل: أي مطابقة (بصمة كاملة/مستقرة/مكوّنات)
+            // بتحدّث الهوية والبصمة والمكوّنات — عشان بعد مسح بيانات المتصفح
+            // أو تحديثه الطالب ما يقعش تاني في «جهاز تاني» وهو على جهازه
             var needUpdate = false
             var upd: Record<string, any> = {}
-            if (uuidOk && current.uuid && current.uuid !== storedId) {
+            if ((uuidOk || fpOk || traitsOk) && current.uuid && current.uuid !== storedId) {
               upd.deviceId = current.uuid
               upd.creationDeviceId = current.uuid
               needUpdate = true
@@ -356,6 +390,15 @@ export async function GET(request: NextRequest) {
                 upd.deviceTraits = freshTraitsStr
                 needUpdate = true
               }
+            }
+            if (traitsOk && !uuidOk && !fpOk) {
+              /* (وN8) سجل الشفاء الذاتي للمستر — التعرف كان بمطابقة المكوّنات
+                 (الهوية والبصمة اتبدلوا: مسح بيانات/تحديث متصفح) — الجهاز نفسه */
+              try {
+                await db.studentActivity.create({
+                  data: { studentId: student.id, action: 'device_selfheal', details: 'اتعرفنا على نفس الجهاز بمطابقة المكوّنات بعد تغيّر الهوية/البصمة (مسح بيانات أو تحديث متصفح) — واتجدد الربط تلقائيًا (نوع الجهاز: ' + (inDeviceType || 'غير معروف') + ')' },
+                })
+              } catch (shErr) {}
             }
             if (inDeviceType && !(student as any).deviceType) {
               upd.deviceType = inDeviceType
@@ -373,7 +416,7 @@ export async function GET(request: NextRequest) {
           }
         }
 
-        return NextResponse.json({ students: [{ ...student, grade: displayGrade((student as any).grade), watchedVideoCount: 0 }], total: 1, page: 1, pageSize: 1, totalPages: 1 }, { headers: noStore })
+        return NextResponse.json({ students: [safeStudentOut(student)], total: 1, page: 1, pageSize: 1, totalPages: 1 }, { headers: noStore })
       } catch (loginErr: any) {
         console.error('Student login error:', loginErr)
         return NextResponse.json(
@@ -384,6 +427,16 @@ export async function GET(request: NextRequest) {
     }
 
     // ===== قائمة الطلاب (لوحة التحكم) =====
+    /* (وN8) هنا كانت الثغرة الكبرى: القايمة كلها بدون أي فحص أدمن —
+       أي حد يعمل fetch('/api/students') بيجيب كل الطلاب بأرقامهم
+       وكلمات السر نص صريح. النهارده: جلسة أدمن موقعة إلزامية */
+    var listAdmin = await verifyAdminRequest()
+    if (!listAdmin) {
+      return NextResponse.json(
+        { error: 'غير مصرح — تسجيل دخول الأدمن مطلوب' },
+        { status: 401 }
+      )
+    }
     var where: Record<string, unknown> = {}
     if (grade) where.grade = gradeWhere(grade)
     if (status) where.status = status
@@ -493,13 +546,18 @@ export async function POST(request: NextRequest) {
     var creationDeviceId = deviceId.indexOf('dev_') === 0 ? deviceId : ''
     var creationDeviceFp = ''
     if (Array.isArray(body.deviceIds)) {
+      /* (وN8) ربط التسجيل بيقبل البصمات المستقرة dv3g_/dv3s_ كمان —
+         عشان الحساب يتربط بأثبت بصمة للجهاز مش بس البصمة الكاملة المتقلبة */
+      var isFpCand = function (cand: string): boolean {
+        return cand.indexOf('dv3_') === 0 || cand.indexOf('dv3g_') === 0 || cand.indexOf('dv3s_') === 0 || cand.indexOf('dv2_') === 0
+      }
       for (var di = 0; di < body.deviceIds.length; di++) {
         var cand = body.deviceIds[di]
         if (typeof cand !== 'string' || !cand || ['null', 'undefined', 'dev_null', 'none'].indexOf(cand) !== -1) continue
         if (!deviceId && cand.indexOf('dev_') === 0) deviceId = cand
-        if (!deviceFp && (cand.indexOf('dv3_') === 0 || cand.indexOf('dv2_') === 0)) deviceFp = cand
+        if (!deviceFp && isFpCand(cand)) deviceFp = cand
         if (!creationDeviceId && cand.indexOf('dev_') === 0) creationDeviceId = cand
-        if (!creationDeviceFp && (cand.indexOf('dv3_') === 0 || cand.indexOf('dv2_') === 0)) creationDeviceFp = cand
+        if (!creationDeviceFp && isFpCand(cand)) creationDeviceFp = cand
       }
     }
     if (!deviceId && deviceFp) deviceId = deviceFp
@@ -576,7 +634,7 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({ studentName: name, studentPhone: phone, studentGrade: grade, parentName: parentName, parentPhone: parentPhone }),
     }).catch(function () {})
 
-    return NextResponse.json({ message: 'Student created', student: student }, { status: 201 })
+    return NextResponse.json({ message: 'Student created', student: safeStudentOut(student) }, { status: 201 })
   } catch (error: any) {
     console.error('Student create error:', error)
     return NextResponse.json({ error: 'Failed to create student: ' + (error.message || 'Unknown error') }, { status: 500 })

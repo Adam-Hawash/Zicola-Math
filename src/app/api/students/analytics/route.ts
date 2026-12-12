@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { verifyAdminRequest } from '@/lib/admin-session'
 /* (توحيد الصفوف) المرجع الموحد بدل النسخة المحلية اللي كانت بتقطّع
    أسماء صفوف الابتدائي («الخامسة الابتدائي» بتبقى «الخامس») */
 import { gradeVariants, normalizeGrade } from '@/lib/grade-names'
@@ -8,6 +9,11 @@ import { gradeVariants, normalizeGrade } from '@/lib/grade-names'
 // GET /api/students/analytics?grade=X - Get all students in grade with aggregated analytics
 export async function GET(request: NextRequest) {
   try {
+    /* (وN8) تحليلات الصف فيها أسماء وأرقام الطلاب — للأدمن بس */
+    const adminId = await verifyAdminRequest()
+    if (!adminId) {
+      return NextResponse.json({ error: 'غير مصرح — تسجيل دخول الأدمن مطلوب' }, { status: 401 })
+    }
     const { searchParams } = new URL(request.url)
     const grade = searchParams.get('grade')
 

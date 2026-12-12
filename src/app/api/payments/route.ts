@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { verifyAdminRequest } from '@/lib/admin-session'
 
 export const runtime = 'nodejs'
 
@@ -107,6 +108,15 @@ export async function GET(request: NextRequest) {
     var status = url.searchParams.get('status') || ''
     var studentId = url.searchParams.get('studentId') || ''
     var pageSize = parseInt(url.searchParams.get('pageSize') || '100')
+
+    /* (وN8) القاعدة: بوابة الطالب بس لما تطلب مدفوعاته هو نفسه
+       (studentId) — والقايمة الكاملة بكل الطلاب = للأدمن بس */
+    if (!studentId) {
+      var adminPay = await verifyAdminRequest()
+      if (!adminPay) {
+        return NextResponse.json({ error: 'غير مصرح — تسجيل دخول الأدمن مطلوب' }, { status: 401 })
+      }
+    }
 
     var where: any = {}
     if (status && status !== 'all') {

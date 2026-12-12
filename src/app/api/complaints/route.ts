@@ -10,6 +10,7 @@
 // ============================================================
 import { NextResponse } from 'next/server'
 import { db, safeWrite } from '@/lib/db'
+import { verifyAdminRequest } from '@/lib/admin-session'
 import { ensureDeviceMessageTables } from '@/lib/device-messages'
 
 export var maxDuration = 10
@@ -153,6 +154,11 @@ export async function GET(request: Request) {
         studentId
       )) || []
     } else {
+      /* (وN8) القايمة الكاملة (بالأسماء والتليفونات) = للأدمن بس */
+      var adminCmp = await verifyAdminRequest()
+      if (!adminCmp) {
+        return NextResponse.json({ error: 'غير مصرح — تسجيل دخول الأدمن مطلوب' }, { status: 401 })
+      }
       // الأدمن يشوف الكل
       if (status === 'new' || status === 'resolved') {
         rows = (await db.$queryRawUnsafe(
