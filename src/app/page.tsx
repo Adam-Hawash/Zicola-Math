@@ -1,313 +1,279 @@
-'use client'
-
-import { useAppStore } from '@/stores/app-store'
-import { Navbar } from '@/components/landing/Navbar'
-import { Footer } from '@/components/landing/Footer'
-import dynamic from 'next/dynamic'
-import { useEffect, useState, useRef } from 'react'
-import { PlatformLoader } from '@/components/PlatformLoader'
-import { Reveal } from '@/components/landing/Reveal'
-/* (ر22) معلومة/حكمة اليوم — عامة للكل على الرئيسية وتفضل ثابتة بعد الدخول — X يقفلها بس */
-import { DailyInfoToast } from '@/components/student/DailyInfoToast'
-/* (تسريع المنصة — و112) شاشة التحميل تحمّل بيانات الأقسام */
-import { prefetchLanding } from '@/lib/landing-prefetch'
-/* (ر27) ريتراي شفاف ضد «تفتح وتقفل» — الفشل اللحظي بيتصلح لوحده */
-import { fetchWithRetry } from '@/lib/fetch-with-retry'
-/* (ر8 — نشر Cloudflare Workers) شاشات ما بعد التفاعل بقت dynamic بـ ssr:false —
-   بتظهر بس بعد ضغطة مستخدم (مش أول رندر) فمفيش قيمة لرندرها على السيرفر،
-   وكودها كان بيتلفّ في باندل السيرفر/الـ Worker وبيضخّمه فوق حد
-   الخطة المجانية في كلاود فلير (3MB مضغوط) */
-const StudentPendingView = dynamic(() => import('@/components/landing/StudentPendingView').then(m => ({ default: (m as any).default || m.StudentPendingView })), { ssr: false })
-const StudentPaymentView = dynamic(() => import('@/components/landing/StudentPaymentView').then(m => ({ default: (m as any).default || m.StudentPaymentView })), { ssr: false })
-const LoginView = dynamic(() => import('@/components/landing/AuthPages').then(m => ({ default: m.LoginView })), { ssr: false })
-const RegisterView = dynamic(() => import('@/components/landing/AuthPages').then(m => ({ default: m.RegisterView })), { ssr: false })
-
-const HeroSection = dynamic(() => import('@/components/landing/HeroSection'), {
-  loading: () => <div className="min-h-[70vh] bg-background" />,
-})
-const FeaturesGuideSection = dynamic(() => import('@/components/landing/FeaturesGuideSection'), {
+"use client";
+import { useAppStore } from "@/stores/app-store";
+import { Navbar } from "@/components/landing/Navbar";
+import { Footer } from "@/components/landing/Footer";
+import dynamic from "next/dynamic";
+import { useEffect, useState, useRef } from "react";
+import { PlatformLoader } from "@/components/PlatformLoader";
+import { Reveal } from "@/components/landing/Reveal";
+import { DailyInfoToast } from "@/components/student/DailyInfoToast";
+import { prefetchLanding } from "@/lib/landing-prefetch";
+import { fetchWithRetry } from "@/lib/fetch-with-retry";
+const StudentPendingView = dynamic(() => import("@/components/landing/StudentPendingView").then((m) => ({ default: m.default || m.StudentPendingView })), { ssr: false });
+const StudentPaymentView = dynamic(() => import("@/components/landing/StudentPaymentView").then((m) => ({ default: m.default || m.StudentPaymentView })), { ssr: false });
+const LoginView = dynamic(() => import("@/components/landing/AuthPages").then((m) => ({ default: m.LoginView })), { ssr: false });
+const RegisterView = dynamic(() => import("@/components/landing/AuthPages").then((m) => ({ default: m.RegisterView })), { ssr: false });
+const HeroSection = dynamic(() => import("@/components/landing/HeroSection"), {
+  loading: () => <div className="min-h-[70vh] bg-background" />
+});
+const FeaturesGuideSection = dynamic(() => import("@/components/landing/FeaturesGuideSection"), {
+  loading: () => <div className="h-20" />
+});
+const FeaturesSection = dynamic(() => import("@/components/landing/FeaturesSection").then(function(m) {
+  return { default: m.FeaturesSection };
+}), {
+  loading: () => <div className="h-20" />
+});
+const GradesSection = dynamic(() => import("@/components/landing/GradesSection").then(function(m) {
+  return { default: m.GradesSection };
+}), {
+  loading: () => <div className="h-20" />
+});
+const GallerySection = dynamic(() => import("@/components/landing/GallerySection"), {
+  loading: () => <div className="h-20" />
+});
+const IntroVideoSection = dynamic(() => import("@/components/landing/IntroVideoSection"), {
+  loading: () => <div className="h-20" />
+});
+const TeacherVideoSection = dynamic(() => import("@/components/landing/TeacherVideoSection"), {
+  loading: () => <div className="h-20" />
+});
+const ChallengesSection = dynamic(() => import("@/components/landing/ChallengesSection"), {
+  loading: () => <div className="h-20" />
+});
+const LessonsSection = dynamic(() => import("@/components/landing/LessonsSection"), {
   loading: () => <div className="h-20" />,
-})
-const FeaturesSection = dynamic(() => import('@/components/landing/FeaturesSection').then(function(m) { return { default: m.FeaturesSection } }), {
-  loading: () => <div className="h-20" />,
-})
-const GradesSection = dynamic(() => import('@/components/landing/GradesSection').then(function(m) { return { default: m.GradesSection } }), {
-  loading: () => <div className="h-20" />,
-})
-/* (2026-و29) قسم الأوائل اتشال من الصفحة الرئيسية بطلب المستر — بقى زرار
-   «أوائل الطلبة» في النافبار يفتح دايلوج بأول 3 طلاب (TopStudentsDialog) */
-/* (و70) قسم النصايح اتشال من الرئيسية بطلب المستر — والتسمية اتغيرت لـ Zicola In Math */
-const GallerySection = dynamic(() => import('@/components/landing/GallerySection'), {
-  loading: () => <div className="h-20" />,
-})
-/* (و70) الفيديو التعريفي في الأعلى + قسم التحديات (طلب المستر حرفيًا) */
-const IntroVideoSection = dynamic(() => import('@/components/landing/IntroVideoSection'), {
-  loading: () => <div className="h-20" />,
-})
-/* (Z-4) الفيديو التعريفي عن المستر — تحت فيديو إزاي تستخدم المنصة وقبل المعرض */
-const TeacherVideoSection = dynamic(() => import('@/components/landing/TeacherVideoSection'), {
-  loading: () => <div className="h-20" />,
-})
-const ChallengesSection = dynamic(() => import('@/components/landing/ChallengesSection'), {
-  loading: () => <div className="h-20" />,
-})
-const LessonsSection = dynamic(() => import('@/components/landing/LessonsSection'), {
-  loading: () => <div className="h-20" />,
-  ssr: false,
-})
-const WhatsAppButton = dynamic(() => import('@/components/landing/WhatsAppButton').then(m => ({ default: m.WhatsAppButton })), {
-  ssr: false,
-})
-const FloatingLoginButton = dynamic(() => import('@/components/landing/FloatingLoginButton').then(function(m) { return { default: m.FloatingLoginButton } }), {
-  ssr: false,
-})
-const VideoProtection = dynamic(() => import('@/components/landing/VideoProtection').then(m => ({ default: m.VideoProtection })), {
-  ssr: false,
-})
-const StudentPortal = dynamic(() => import('@/components/student/StudentPortal').then(m => ({ default: (m as any).default || m.StudentPortal })), {
+  ssr: false
+});
+const WhatsAppButton = dynamic(() => import("@/components/landing/WhatsAppButton").then((m) => ({ default: m.WhatsAppButton })), {
+  ssr: false
+});
+const FloatingLoginButton = dynamic(() => import("@/components/landing/FloatingLoginButton").then(function(m) {
+  return { default: m.FloatingLoginButton };
+}), {
+  ssr: false
+});
+const VideoProtection = dynamic(() => import("@/components/landing/VideoProtection").then((m) => ({ default: m.VideoProtection })), {
+  ssr: false
+});
+const StudentPortal = dynamic(() => import("@/components/student/StudentPortal").then((m) => ({ default: m.default || m.StudentPortal })), {
   /* (ر8) ssr:false — البورتات شاشات ما بعد الدخول (مفيش SEO) — من غيرها
      كود البورتات كله بيتلفّ في باندل السيرفر/الـ Worker بتاع كلاود فلير
      وبيضخّمه فوق حد الخطة المجانية (3MB مضغوط) */
   ssr: false,
-  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>,
-})
-const ParentPortal = dynamic(() => import('@/components/parent/ParentPortal').then(m => ({ default: (m as any).ParentPortal })), {
+  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>
+});
+const ParentPortal = dynamic(() => import("@/components/parent/ParentPortal").then((m) => ({ default: m.ParentPortal })), {
   /* (ر8) ssr:false — نفس سبب StudentPortal فوق */
   ssr: false,
-  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>,
-})
-const ParentLoginView = dynamic(() => import('@/components/parent/ParentAuthPages').then(m => ({ default: m.ParentLoginView })), {
+  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>
+});
+const ParentLoginView = dynamic(() => import("@/components/parent/ParentAuthPages").then((m) => ({ default: m.ParentLoginView })), {
   /* (ر8) ssr:false — نفس سبب StudentPortal فوق */
   ssr: false,
-  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>,
-})
-const ParentRegisterView = dynamic(() => import('@/components/parent/ParentAuthPages').then(m => ({ default: m.ParentRegisterView })), {
+  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>
+});
+const ParentRegisterView = dynamic(() => import("@/components/parent/ParentAuthPages").then((m) => ({ default: m.ParentRegisterView })), {
   /* (ر8) ssr:false — نفس سبب StudentPortal فوق */
   ssr: false,
-  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>,
-})
-const AdminDashboard = dynamic(() => import('@/components/admin/AdminDashboard').then(m => ({ default: (m as any).default || m.AdminDashboard })), {
+  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>
+});
+const AdminDashboard = dynamic(() => import("@/components/admin/AdminDashboard").then((m) => ({ default: m.default || m.AdminDashboard })), {
   /* (ر8) ssr:false — لوحة الأدمن أضخم كومبوننت في المنصة — من غيرها
      كودها كله بيتلفّ في باندل السيرفر وبيضخّم الـ Worker فوق حد الخطة المجانية */
   ssr: false,
-  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>,
-})
-
-// Minimum loading screen duration (ms)
-// (2026-و30) طلب المستر: «لما يجي يدخل الطفل الأولاني بيقعد وقت — سرّعه»
-// كان 2000ms انتظار إجباري حتى لو البيانات وصلت — بقى 600ms بس (نفس
-// الوظيفة: منع وميض المحتوى غير المُبراند) والدخول بقى فوري تقريبًا
-var MIN_LOADING_MS = 600
-// Maximum loading screen duration - force show content even if APIs fail (ms)
-// (2026-و30) كان 5000 — بقى 3000 عشان البوابة ماتعلقش على API بطيء
-var MAX_LOADING_MS = 3000
-
+  loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>
+});
+var MIN_LOADING_MS = 600;
+var MAX_LOADING_MS = 3e3;
 export default function HomePage() {
-  var store = useAppStore()
-  var currentView = store.currentView || 'landing'
-  var setGalleryImages = (store as any).setGalleryImages || function(){}
-  var siteConfig = store.siteConfig || {}
-  var configLoaded = store.configLoaded
-  var setSiteConfig = store.setSiteConfig
-  var setConfigLoaded = store.setConfigLoaded
-  var setStats = store.setStats
-
-  /* (و98) تسخين صورة المستر — طلب المستر: «الصورة تتحمل في الحتة بتاعة
-     الأولى دي» (شاشة التحميل). كانت بتظهر متأخرة ~5 ثواني لأن التحميل
-     كان بيستنى الهيدريشن + الديناميك إمبورت + الأنيميشن. بنبدأ تحميل
-     الصورة هنا فورًا من الكونفيج المُحقون سيرفر سايد + بعد وصول الكونفيج */
-  var preloadPhoto = function(url: any) {
+  var store = useAppStore();
+  var currentView = store.currentView || "landing";
+  var setGalleryImages = store.setGalleryImages || function() {
+  };
+  var siteConfig = store.siteConfig || {};
+  var configLoaded = store.configLoaded;
+  var setSiteConfig = store.setSiteConfig;
+  var setConfigLoaded = store.setConfigLoaded;
+  var setStats = store.setStats;
+  var preloadPhoto = function(url) {
     try {
-      var u = String(url || '')
-      if (!u || typeof window === 'undefined') return
-      var im = new Image()
-      im.src = u
-    } catch (e) {}
-  }
-
-  const [appReady, setAppReady] = useState(false)
-  const startTimeRef = useRef(Date.now())
-
-  /* ===== (2026-و39) مفيش استرجاع جلسة تلقائي — طلب المستر الحرفي:
-     «الطالب اللي يفتح منصة يفتح عليه على الصفحة الرئيسية اللي فيها صورة
-     المستر والحاجات دي وهو يعمل تسجيل دخول بنفسه — ونفس الكلام لولي الأمر».
-     الفتح دايمًا على الرئيسية (landing) والدخول يدوي كل مرة.
-     mg_student/mg_parent بتتكتب عند الدخول عشان باقي الواجهات تستخدمها
-     جوه الجلسة، بس مش بترجّع حد لأي بورتال لوحده.
-     حماية شاشة الحل (و38: mg_active_solve + المسودات) شغالة زي ما هي
-     وبتتفعل بعد الدخول اليدوي. */
-
-  // Load config + gallery + stats on mount
+      var u = String(url || "");
+      if (!u || typeof window === "undefined") return;
+      var im = new Image();
+      im.src = u;
+    } catch (e) {
+    }
+  };
+  const [appReady, setAppReady] = useState(false);
+  const startTimeRef = useRef(Date.now());
   useEffect(function() {
-    /* (تسريع المنصة — و112) طلب المستر: شاشة التحميل اللي في الاول تحمّل البيانات
-       جوه المنصه — بيانات قسمي الدروس والتحديات بتتجهز هنا بالتوازي (مفيش وقت
-       زيادة على اللودر) + كود الهيرو بينزل في نفس اللحظة فالصورة والقسم يظهروا فورًا */
-    try { prefetchLanding('/api/videos?pageSize=50') } catch (ePV) {}
-    try { prefetchLanding('/api/challenges/active') } catch (ePC) {}
-    try { import('@/components/landing/HeroSection') } catch (ePH) {}
-    /* (و98) صورة المستر من أول لحظة — قبل أي fetch */
     try {
-      var ic = ((typeof window !== 'undefined' && (window as any).__INITIAL_CONFIG__) || {}) as any
-      preloadPhoto(ic.instructor_photo)
-      preloadPhoto(ic.navbar_photo)
-    } catch (eIc) {}
-
-    /* (2026-و88) لينك إشعار ولي الأمر الخارجي (واتساب/SMS) بييجي بالشكل
-       /#parent-login — أول ما الصفحة تفتح بننتقل على طول لشاشة تسجيل
-       دخول ولي الأمر (نفس تدفق المستر: «يدوس على الإشعار من بره → يفتحه
-       على صفحة تسجيل الدخول → يسجل دخول → يشوف الإشعار جوه المنصة»)
-       (2026-و89) لوولي الأمر لسه مسجل جوه الجلسة → ندخله بورتاله على طول */
+      prefetchLanding("/api/videos?pageSize=50");
+    } catch (ePV) {
+    }
     try {
-      var h = String(window.location.hash || '').replace('#', '')
-      if (h === 'parent-login') {
-        var par = (store as any).currentParent
-        ;(store as any).setView && (store as any).setView(par && par.id ? 'parent-portal' : 'parent-login')
-        if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname)
+      prefetchLanding("/api/challenges/active");
+    } catch (ePC) {
+    }
+    try {
+      import("@/components/landing/HeroSection");
+    } catch (ePH) {
+    }
+    try {
+      var ic = typeof window !== "undefined" && window.__INITIAL_CONFIG__ || {};
+      preloadPhoto(ic.instructor_photo);
+      preloadPhoto(ic.navbar_photo);
+    } catch (eIc) {
+    }
+    try {
+      var h = String(window.location.hash || "").replace("#", "");
+      if (h === "parent-login") {
+        var par = store.currentParent;
+        store.setView && store.setView(par && par.id ? "parent-portal" : "parent-login");
+        if (window.history && window.history.replaceState) window.history.replaceState(null, "", window.location.pathname);
       }
-    } catch (eHash) {}
-
-    /* (2026-و89) Service Worker إشعارات ولي الأمر — تسجيل + استقبال ضغطة
-       الإشعار الخارجي (بره على شاشة الموبايل): لو المنصة مفتوحة بالفعل
-       والـ SW ركّز النافذة، بنوجّه الصفحة: مسجل دخول → بورتال الإشعارات،
-       غير كده → شاشة تسجيل دخول ولي الأمر (نفس تدفق المستر) */
+    } catch (eHash) {
+    }
     try {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {})
-        navigator.serviceWorker.addEventListener('message', function (ev: MessageEvent) {
-          var d: any = ev && ev.data ? ev.data : null
-          if (!d || d.type !== 'parent-notification-click') return
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function() {
+        });
+        navigator.serviceWorker.addEventListener("message", function(ev) {
+          var d = ev && ev.data ? ev.data : null;
+          if (!d || d.type !== "parent-notification-click") return;
           try {
-            var st = (store as any)
-            if (st.currentParent && st.currentParent.id) st.setView && st.setView('parent-portal')
-            else st.setView && st.setView('parent-login')
-          } catch (eSwp) {}
-        })
+            var st = store;
+            if (st.currentParent && st.currentParent.id) st.setView && st.setView("parent-portal");
+            else st.setView && st.setView("parent-login");
+          } catch (eSwp) {
+          }
+        });
       }
-    } catch (eSw) {}
-
-    var dataReady = false
-    var minTimerDone = false
-
-    // Minimum display timer - ensures loading screen shows for at least 2s
+    } catch (eSw) {
+    }
+    var dataReady = false;
+    var minTimerDone = false;
     var minTimer = setTimeout(function() {
-      minTimerDone = true
-      if (dataReady) setAppReady(true)
-    }, MIN_LOADING_MS)
-
-    // Safety timer - force show content after 5s no matter what
+      minTimerDone = true;
+      if (dataReady) setAppReady(true);
+    }, MIN_LOADING_MS);
     var maxTimer = setTimeout(function() {
-      setAppReady(true)
-    }, MAX_LOADING_MS)
-
+      setAppReady(true);
+    }, MAX_LOADING_MS);
     Promise.all([
-      fetchWithRetry('/api/config').then(function(r) { return r.json() }).catch(function() { return {} }),
-      fetchWithRetry('/api/gallery').then(function(r) { return r.json() }).catch(function() { return {} }),
-      fetchWithRetry('/api/stats').then(function(r) { return r.json() }).catch(function() { return {} }),
+      fetchWithRetry("/api/config").then(function(r) {
+        return r.json();
+      }).catch(function() {
+        return {};
+      }),
+      fetchWithRetry("/api/gallery").then(function(r) {
+        return r.json();
+      }).catch(function() {
+        return {};
+      }),
+      fetchWithRetry("/api/stats").then(function(r) {
+        return r.json();
+      }).catch(function() {
+        return {};
+      })
     ]).then(function(results) {
-      var cfg = results[0]
-      var gal = results[1]
-      var sta = results[2]
+      var cfg = results[0];
+      var gal = results[1];
+      var sta = results[2];
       if (cfg && cfg.error && cfg.defaults) {
-        cfg = cfg.defaults
+        cfg = cfg.defaults;
       }
       if (cfg && !configLoaded) {
-        setSiteConfig(cfg)
-        setConfigLoaded(true)
+        setSiteConfig(cfg);
+        setConfigLoaded(true);
       }
-      /* (و98) لو صورة الكونفيج المُحقون مختلفة (الأدمن غيّرها) — سخّنها برضه */
       try {
-        preloadPhoto((cfg as any).instructor_photo)
-        preloadPhoto((cfg as any).navbar_photo)
-      } catch (ePc) {}
+        preloadPhoto(cfg.instructor_photo);
+        preloadPhoto(cfg.navbar_photo);
+      } catch (ePc) {
+      }
       if (gal && gal.images) {
-        setGalleryImages(gal.images)
+        setGalleryImages(gal.images);
       }
-      if (sta && sta.totalStudents !== undefined) {
-        setStats(sta)
+      if (sta && sta.totalStudents !== void 0) {
+        setStats(sta);
       }
-      dataReady = true
+      dataReady = true;
       if (minTimerDone) {
-        clearTimeout(maxTimer)
-        setAppReady(true)
+        clearTimeout(maxTimer);
+        setAppReady(true);
       }
-    })
-
+    });
     return function() {
-      clearTimeout(minTimer)
-      clearTimeout(maxTimer)
-    }
-  }, [])
-
-  const showFooter = currentView === 'landing'
-  const showWhatsApp = currentView === 'landing' || currentView === 'auth-login' || currentView === 'auth-register'
-
-  // Full-page loading screen
-  // (2026-و95) لودر رموز الرياضيات الموحد
+      clearTimeout(minTimer);
+      clearTimeout(maxTimer);
+    };
+  }, []);
+  const showFooter = currentView === "landing";
+  const showWhatsApp = currentView === "landing" || currentView === "auth-login" || currentView === "auth-register";
   if (!appReady) {
-    return <PlatformLoader variant="full" />
+    return <PlatformLoader variant="full" />;
   }
-
-  return (
-    <div className="min-h-screen flex flex-col">
+  return <div className="min-h-screen flex flex-col">
       <VideoProtection />
       <Navbar />
 
-      {/* (ر22) معلومة/حكمة اليوم بطلب المستر — عامة للكل على الصفحة الرئيسية
-          جنب الهيرو سيكشن حتى اللي مش مسجلين، وبتفضل ثابتة معاه حتى بعد تسجيل
-          الدخول — وبتتقفل بس لما يدوس على الـ X — من غير أي وقت خالص */}
-      {currentView !== 'admin-dashboard' && <DailyInfoToast />}
+      {
+    /* (ر22) معلومة/حكمة اليوم بطلب المستر — عامة للكل على الصفحة الرئيسية
+       جنب الهيرو سيكشن حتى اللي مش مسجلين، وبتفضل ثابتة معاه حتى بعد تسجيل
+       الدخول — وبتتقفل بس لما يدوس على الـ X — من غير أي وقت خالص */
+  }
+      {currentView !== "admin-dashboard" && <DailyInfoToast />}
 
-      {currentView === 'landing' && (
-        <main className="flex-1">
+      {currentView === "landing" && <main className="flex-1">
           <HeroSection />
-          {/* (و111-b) تأثير «لما بنزل الحاجات بتتكون» — كل قسم بيظهر بتلاشي وصعود (نفس منصة صبري) — من غير الهيرو */}
+          {
+    /* (و111-b) تأثير «لما بنزل الحاجات بتتكون» — كل قسم بيظهر بتلاشي وصعود (نفس منصة صبري) — من غير الهيرو */
+  }
           <Reveal><IntroVideoSection /></Reveal>
           <Reveal><FeaturesGuideSection /></Reveal>
           <Reveal><FeaturesSection /></Reveal>
           <Reveal><GradesSection /></Reveal>
-          {/* (2026-و29) أفضل 3 طلاب بقوا في النافبار (زرار أوائل الطلبة) بدل الرئيسية
-              (و70) زرار أوائل الطلبة اتشال من النافبار بطلب المستر (حاجات الطلاب) */}
+          {
+    /* (2026-و29) أفضل 3 طلاب بقوا في النافبار (زرار أوائل الطلبة) بدل الرئيسية
+       (و70) زرار أوائل الطلبة اتشال من النافبار بطلب المستر (حاجات الطلاب) */
+  }
           <Reveal><LessonsSection /></Reveal>
           <Reveal><ChallengesSection /></Reveal>
-          {/* (Z-5) فيديو تعريف المستر — فوق قسم المعرض بالظبط بطلب المستر */}
+          {
+    /* (Z-5) فيديو تعريف المستر — فوق قسم المعرض بالظبط بطلب المستر */
+  }
           <Reveal><TeacherVideoSection /></Reveal>
           <Reveal><GallerySection /></Reveal>
-        </main>
-      )}
+        </main>}
 
-      {currentView === 'auth-login' && (
-        <main className="flex-1">
+      {currentView === "auth-login" && <main className="flex-1">
           <LoginView />
-        </main>
-      )}
+        </main>}
 
-      {currentView === 'auth-register' && (
-        <main className="flex-1">
+      {currentView === "auth-register" && <main className="flex-1">
           <RegisterView />
-        </main>
-      )}
+        </main>}
 
-      {currentView === 'student-pending' && <StudentPendingView />}
-      {currentView === 'student-portal' && <StudentPortal />}
-      {currentView === 'student-payment' && <StudentPaymentView />}
-      {currentView === 'admin-dashboard' && <AdminDashboard />}
+      {currentView === "student-pending" && <StudentPendingView />}
+      {currentView === "student-portal" && <StudentPortal />}
+      {currentView === "student-payment" && <StudentPaymentView />}
+      {currentView === "admin-dashboard" && <AdminDashboard />}
 
-      {/* (2026-و37) شاشات ولي الأمر */}
-      {currentView === 'parent-login' && (
-        <main className="flex-1">
+      {
+    /* (2026-و37) شاشات ولي الأمر */
+  }
+      {currentView === "parent-login" && <main className="flex-1">
           <ParentLoginView />
-        </main>
-      )}
-      {currentView === 'parent-register' && (
-        <main className="flex-1">
+        </main>}
+      {currentView === "parent-register" && <main className="flex-1">
           <ParentRegisterView />
-        </main>
-      )}
-      {currentView === 'parent-portal' && <ParentPortal />}
+        </main>}
+      {currentView === "parent-portal" && <ParentPortal />}
 
       {showFooter && <Footer />}
       {showWhatsApp && <WhatsAppButton />}
       {showWhatsApp && <FloatingLoginButton />}
-    </div>
-  )
+    </div>;
 }

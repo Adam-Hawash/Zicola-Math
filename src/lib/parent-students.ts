@@ -1,93 +1,84 @@
 // @ts-nocheck
-/* ============================================================
-   (2026-و79) حساب ولي الأمر بعدة أبناء — طلب المستر الحرفي:
-   «بعد ما ولي الأمر يعمل حساب، عنده ابني ثاني يدوس إضافة طالب
-   ويحط بيانات الطالب الثاني ويفضل يدوس إضافة طالب — والحساب
-   الواحد فيه كل الطلاب دول مدموجين مع بعض»
-   - جدول ParentStudent (parentId ↔ studentId) — الابن الأول بيفضل
-     في Parent.studentId (توافق كامل مع النظام القديم)
-   - أي API لولي الأمر بيقبّل ?studentId= عشان يختار ابن من أبنائه
-     (بعد التأكد إن الابن ده فعلًا ليه)
-   ============================================================ */
-import { db } from '@/lib/db'
-
-var parentStudentDdlOk = false
-
-/* (ر14) علم Boolean بدل الوعد المشترك — الوعد المشترك بين الطلبات كان ممكن
-   يتعلق للأبد لو الطلب اللي بيشغّل الـ DDL خلص في نصه (سياقه يقفل وسلسلة
-   الاستعلام تستنى للأبد). الـ DDL هنا idempotent (IF NOT EXISTS) فالتوازي آمن */
-export async function ensureParentStudentTable(): Promise<void> {
-  if (parentStudentDdlOk) return
+import { db } from "@/lib/db";
+var parentStudentDdlOk = false;
+export async function ensureParentStudentTable() {
+  if (parentStudentDdlOk) return;
   await db.$executeRawUnsafe(
-    'CREATE TABLE IF NOT EXISTS ParentStudent (id TEXT PRIMARY KEY, parentId TEXT NOT NULL, studentId TEXT NOT NULL, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(parentId, studentId))'
-  )
-  try { await db.$executeRawUnsafe('CREATE INDEX IF NOT EXISTS idx_ps_parent ON ParentStudent(parentId)') } catch (e) {}
-  try { await db.$executeRawUnsafe('CREATE INDEX IF NOT EXISTS idx_ps_student ON ParentStudent(studentId)') } catch (e) {}
-  parentStudentDdlOk = true
-}
-
-export function normPhone(v: any): string {
-  var s = String(v || '').replace(/[^\d]/g, '')
-  if (s.length > 11 && s.indexOf('20') === 0) s = '0' + s.slice(2)
-  if (s.length === 10 && s.indexOf('1') === 0) s = '0' + s
-  return s
-}
-
-export function normName(v: any): string {
-  return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase()
-}
-
-export function normPwd(v: any): string {
-  return String(v || '').trim()
-}
-
-/* كل أبناء ولي الأمر — الأقدم الأول (الابن الأول من Parent.studentId دايمًا الأول) */
-export async function listParentStudents(parent: any): Promise<any[]> {
-  var out: any[] = []
-  var seen: Record<string, boolean> = {}
-  async function push(studentId: string) {
-    var sid = String(studentId || '')
-    if (!sid || seen[sid]) return
-    try {
-      var s = await db.student.findUnique({ where: { id: sid } })
-      if (s) { seen[sid] = true; out.push(s) }
-    } catch (e) {}
-  }
-  await push(parent.studentId)
+    "CREATE TABLE IF NOT EXISTS ParentStudent (id TEXT PRIMARY KEY, parentId TEXT NOT NULL, studentId TEXT NOT NULL, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(parentId, studentId))"
+  );
   try {
-    await ensureParentStudentTable()
-    var rows: any[] = await db.$queryRawUnsafe('SELECT studentId FROM ParentStudent WHERE parentId = ? ORDER BY createdAt ASC', parent.id)
-    for (var i = 0; i < (rows || []).length; i++) await push(rows[i].studentId)
-  } catch (e) {}
-  return out
+    await db.$executeRawUnsafe("CREATE INDEX IF NOT EXISTS idx_ps_parent ON ParentStudent(parentId)");
+  } catch (e) {
+  }
+  try {
+    await db.$executeRawUnsafe("CREATE INDEX IF NOT EXISTS idx_ps_student ON ParentStudent(studentId)");
+  } catch (e) {
+  }
+  parentStudentDdlOk = true;
 }
-
-/* الابن المطلوب في الطلب — بـ studentId من الـ query، أو الابن الأول */
-export async function resolveParentStudent(parent: any, studentIdParam: string): Promise<{ students: any[]; selected: any }> {
-  var students = await listParentStudents(parent)
-  var selected: any = null
-  var want = String(studentIdParam || '').trim()
-  if (want) {
-    for (var i = 0; i < students.length; i++) {
-      if (String(students[i].id) === want) { selected = students[i]; break }
+export function normPhone(v) {
+  var s = String(v || "").replace(/[^\d]/g, "");
+  if (s.length > 11 && s.indexOf("20") === 0) s = "0" + s.slice(2);
+  if (s.length === 10 && s.indexOf("1") === 0) s = "0" + s;
+  return s;
+}
+export function normName(v) {
+  return String(v || "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+export function normPwd(v) {
+  return String(v || "").trim();
+}
+export async function listParentStudents(parent) {
+  var out = [];
+  var seen = {};
+  async function push(studentId) {
+    var sid = String(studentId || "");
+    if (!sid || seen[sid]) return;
+    try {
+      var s = await db.student.findUnique({ where: { id: sid } });
+      if (s) {
+        seen[sid] = true;
+        out.push(s);
+      }
+    } catch (e) {
     }
   }
-  if (!selected && students.length > 0) selected = students[0]
-  return { students: students, selected: selected }
+  await push(parent.studentId);
+  try {
+    await ensureParentStudentTable();
+    var rows = await db.$queryRawUnsafe("SELECT studentId FROM ParentStudent WHERE parentId = ? ORDER BY createdAt ASC", parent.id);
+    for (var i = 0; i < (rows || []).length; i++) await push(rows[i].studentId);
+  } catch (e) {
+  }
+  return out;
 }
-
-/* ربط ابن جديد بحساب ولي الأمر — idempotent */
-export async function linkParentStudent(parentId: string, studentId: string): Promise<void> {
-  await ensureParentStudentTable()
-  var existing: any[] = await db.$queryRawUnsafe(
-    'SELECT id FROM ParentStudent WHERE parentId = ? AND studentId = ? LIMIT 1',
-    parentId, studentId
-  )
-  if (existing && existing.length > 0) return
-  await db.$executeRawUnsafe(
-    'INSERT INTO ParentStudent (id, parentId, studentId, createdAt, updatedAt) VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
-    'ps_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9),
+export async function resolveParentStudent(parent, studentIdParam) {
+  var students = await listParentStudents(parent);
+  var selected = null;
+  var want = String(studentIdParam || "").trim();
+  if (want) {
+    for (var i = 0; i < students.length; i++) {
+      if (String(students[i].id) === want) {
+        selected = students[i];
+        break;
+      }
+    }
+  }
+  if (!selected && students.length > 0) selected = students[0];
+  return { students, selected };
+}
+export async function linkParentStudent(parentId, studentId) {
+  await ensureParentStudentTable();
+  var existing = await db.$queryRawUnsafe(
+    "SELECT id FROM ParentStudent WHERE parentId = ? AND studentId = ? LIMIT 1",
     parentId,
     studentId
-  )
+  );
+  if (existing && existing.length > 0) return;
+  await db.$executeRawUnsafe(
+    "INSERT INTO ParentStudent (id, parentId, studentId, createdAt, updatedAt) VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+    "ps_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9),
+    parentId,
+    studentId
+  );
 }

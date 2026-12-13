@@ -1,40 +1,19 @@
 // @ts-nocheck
-// ============================================================
-// (تسريع المنصة — و112) طلب المستر: «شاشة التحميل اللي في الاول تحمل
-// البيانات جوه المنصه ولما المنصه تفتح تكون البيانات كلها فيها جاهزه»
-// ============================================================
-// المشكلة: شاشة التحميل الأولى كانت بتستنى الكونفيج والجاليري والإحصائيات
-// بس — وأقسام الرئيسية (الدروس/التحديات) كانت تبدأ تحميل بياناتها **بعد**
-// فتح المنصة، فكل قسم بيظهر بعد ثواني بسبيبنر لوحده.
-// الحل: شاشة التحميل نفسها بتجيب بيانات الأقسام دي كمان (بنفس التوازي
-// — مفيش وقت زيادة) وتحفظها هنا. وكل قسم بيفتح يلاقي البيانات جاهزة.
-// - take = استهلاك مرة واحدة: القسم ياخد الكاش وأول تحديث بعده يجيب طازة.
-// ============================================================
-
-/* (ر27) ريتراي شفاف — الفشل اللحظي ما يسممش الكاش ويقع الأقسام */
-import { fetchWithRetry } from '@/lib/fetch-with-retry'
-
-var cache: Record<string, Promise<any>> = {}
-
-/** إشعال تحميل مسبق من شاشة التحميل (أو أي حتة تانية) */
-export function prefetchLanding(url: string): Promise<any> {
+import { fetchWithRetry } from "@/lib/fetch-with-retry";
+var cache = {};
+export function prefetchLanding(url) {
   if (!cache[url]) {
-    cache[url] = fetchWithRetry(url)
-      .then(function (r) { return r.json() })
-      .catch(function () {
-        /* (ر11) الفشل اللحظي ما يسممش الكاش للأبد — كان بيتخزن promise فاشل
-           بيرجع null وكل قسم بياخده بعدها كان بيفضل فاضي طول الصفحة.
-           نمسح المدخل عشان أي قسم بياخده بعد كده يعمل fetch مباشر */
-        delete cache[url]
-        return null
-      })
+    cache[url] = fetchWithRetry(url).then(function(r) {
+      return r.json();
+    }).catch(function() {
+      delete cache[url];
+      return null;
+    });
   }
-  return cache[url]
+  return cache[url];
 }
-
-/** القسم ياخد البيانات الجاهزة (ويمسحها) — بيرجع null لو مفيش */
-export function takeLanding(url: string): Promise<any> | null {
-  var p = cache[url] || null
-  if (p) delete cache[url]
-  return p
+export function takeLanding(url) {
+  var p = cache[url] || null;
+  if (p) delete cache[url];
+  return p;
 }

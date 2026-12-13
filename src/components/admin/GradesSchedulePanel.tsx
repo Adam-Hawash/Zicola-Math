@@ -1,629 +1,565 @@
-'use client'
-
-// ============================================================
-// (24-b) لوحة الصفوف الدراسية + مواعيد السنتر — طلب المستر:
-// «عايز أقدر أتحكم في الصفوف الدراسية، أقدر أضيف صف، أمسح صف،
-// أخلي الاسم بالعربي وبالإنجليزي والإيموجي بتاعه اللي يظهر
-// فوق الصورة» + «أقدر أغير في مواعيد السنتر وأحذف يوم أو أزود
-// يوم وهكذا»
-//
-// الحفظ بيتم في SiteConfig بمفتاحين:
-//   grades_data    = JSON للصفوف [{ ar, en, emoji, short }]
-//   schedule_data  = JSON للمواعيد [{ day, slots: [{ time, grade }] }]
-// ولو اسم صف اتغير بالعربي، بنبّه /api/grades/apply-rename بعد
-// الحفظ عشان الاسم الجديد ينتشر على كل الطلاب والفيديوهات
-// والواجبات والامتحانات.
-//
-// (ص7) حصص البرايفت — طلب المستر حرفيًا: «حصص البرايفت تبقى في
-// مواعيد السنتر، في الآخر حاجة اسمها حصص البرايفت اللي يدوس
-// عليها تظهر حصص البرايفت كلها زي الحصص العادية بس برايفت،
-// وأنا أقدر أضيفها من صفحة الأدمن برضه» → قسم تالت هنا بيحفظ في
-// SiteConfig بمفتاح private_schedule_data (نفس شكل schedule_data)
-// وبيظهر في آخر صفحة /schedule جوه قسم قابل للفتح.
-// ============================================================
-
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { ArrowUpToLine, CalendarClock, CalendarPlus, ChevronDown, ChevronUp, Clock, GraduationCap, Loader2, Lock, Plus, Save, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { gradesFromConfig, useAppStore, type GradeItem } from '@/stores/app-store'
-
-// ===== مواعيد السنتر — نفس شكل src/app/schedule/page.tsx =====
-interface ScheduleSlot {
-  time: string
-  grade: string
-}
-
-interface DaySchedule {
-  day: string
-  slots: ScheduleSlot[]
-}
-
-// نفس الـ DEFAULT_SCHEDULE بتاع صفحة /schedule (بنسخه هنا عشان
-// لوحة الأدمن تبدأ بنفس الجدول لو مفيش بيانات محفوظة)
-const DEFAULT_SCHEDULE: DaySchedule[] = [
+"use client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { ArrowUpToLine, CalendarClock, CalendarPlus, ChevronDown, ChevronUp, Clock, GraduationCap, Loader2, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { gradesFromConfig, useAppStore } from "@/stores/app-store";
+const DEFAULT_SCHEDULE = [
   {
-    day: 'السبت',
+    day: "\u0627\u0644\u0633\u0628\u062A",
     slots: [
-      { time: '10:00 صباحًا', grade: 'الصف السادس الابتدائي' },
-      { time: '12:00 ظهرًا', grade: 'تالتة إعدادي' },
-    ],
+      { time: "10:00 \u0635\u0628\u0627\u062D\u064B\u0627", grade: "\u0627\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u062F\u0633 \u0627\u0644\u0627\u0628\u062A\u062F\u0627\u0626\u064A" },
+      { time: "12:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u062A\u0627\u0644\u062A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" }
+    ]
   },
   {
-    day: 'الأحد',
+    day: "\u0627\u0644\u0623\u062D\u062F",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'الصف السادس الابتدائي' },
-    ],
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u0627\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u062F\u0633 \u0627\u0644\u0627\u0628\u062A\u062F\u0627\u0626\u064A" }
+    ]
   },
   {
-    day: 'الإثنين',
+    day: "\u0627\u0644\u0625\u062B\u0646\u064A\u0646",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'تالتة إعدادي' },
-    ],
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u062A\u0627\u0644\u062A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" }
+    ]
   },
   {
-    day: 'الثلاثاء',
+    day: "\u0627\u0644\u062B\u0644\u0627\u062B\u0627\u0621",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'الصف السادس الابتدائي' },
-      { time: '3:30 عصرًا', grade: 'تالتة إعدادي' },
-    ],
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u0627\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u062F\u0633 \u0627\u0644\u0627\u0628\u062A\u062F\u0627\u0626\u064A" },
+      { time: "3:30 \u0639\u0635\u0631\u064B\u0627", grade: "\u062A\u0627\u0644\u062A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" }
+    ]
   },
   {
-    day: 'الأربعاء',
+    day: "\u0627\u0644\u0623\u0631\u0628\u0639\u0627\u0621",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'أولى إعدادي' },
-      { time: '4:00 عصرًا', grade: 'تانية إعدادي' },
-    ],
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u0623\u0648\u0644\u0649 \u0625\u0639\u062F\u0627\u062F\u064A" },
+      { time: "4:00 \u0639\u0635\u0631\u064B\u0627", grade: "\u062A\u0627\u0646\u064A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" }
+    ]
   },
   {
-    day: 'الخميس',
+    day: "\u0627\u0644\u062E\u0645\u064A\u0633",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'تانية إعدادي' },
-      { time: '4:00 عصرًا', grade: 'أولى إعدادي' },
-      { time: '5:30 مساءً', grade: 'أولى ثانوي' },
-    ],
-  },
-]
-
-// مهم نحافظ على الأسماء القياسية للأيام — صفحة /schedule بتلوّن
-// الكارت بناءً على اسم اليوم بالظبط (DAY_COLORS)
-const ARABIC_DAYS = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة']
-
-// بتفك JSON من siteConfig.schedule_data ولو فاشل/فاضي بترجّع نسخة من الافتراضي
-function parseSchedule(siteConfig: { [key: string]: string } | null | undefined): DaySchedule[] {
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u062A\u0627\u0646\u064A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" },
+      { time: "4:00 \u0639\u0635\u0631\u064B\u0627", grade: "\u0623\u0648\u0644\u0649 \u0625\u0639\u062F\u0627\u062F\u064A" },
+      { time: "5:30 \u0645\u0633\u0627\u0621\u064B", grade: "\u0623\u0648\u0644\u0649 \u062B\u0627\u0646\u0648\u064A" }
+    ]
+  }
+];
+const ARABIC_DAYS = ["\u0627\u0644\u0633\u0628\u062A", "\u0627\u0644\u0623\u062D\u062F", "\u0627\u0644\u0625\u062B\u0646\u064A\u0646", "\u0627\u0644\u062B\u0644\u0627\u062B\u0627\u0621", "\u0627\u0644\u0623\u0631\u0628\u0639\u0627\u0621", "\u0627\u0644\u062E\u0645\u064A\u0633", "\u0627\u0644\u062C\u0645\u0639\u0629"];
+function parseSchedule(siteConfig) {
   try {
-    var raw = siteConfig ? siteConfig.schedule_data : null
-    if (typeof raw === 'string' && raw.trim() !== '') {
-      var parsed = JSON.parse(raw)
+    var raw = siteConfig ? siteConfig.schedule_data : null;
+    if (typeof raw === "string" && raw.trim() !== "") {
+      var parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        var out: DaySchedule[] = []
+        var out = [];
         for (var i = 0; i < parsed.length; i++) {
-          var d: any = parsed[i] || {}
-          var slots: ScheduleSlot[] = []
+          var d = parsed[i] || {};
+          var slots = [];
           if (Array.isArray(d.slots)) {
             for (var s = 0; s < d.slots.length; s++) {
-              var sl: any = d.slots[s] || {}
-              slots.push({ time: String(sl.time || ''), grade: String(sl.grade || '') })
+              var sl = d.slots[s] || {};
+              slots.push({ time: String(sl.time || ""), grade: String(sl.grade || "") });
             }
           }
-          out.push({ day: String(d.day || ''), slots: slots })
+          out.push({ day: String(d.day || ""), slots });
         }
-        return out
+        return out;
       }
     }
-  } catch (e) { /* فولباك تحت */ }
-  // نسخة عميقة بسيطة من الافتراضي عشان ما نعدّلش على الثابت
-  return DEFAULT_SCHEDULE.map(function (d) {
-    return { day: d.day, slots: d.slots.map(function (s) { return { time: s.time, grade: s.grade } }) }
-  })
+  } catch (e) {
+  }
+  return DEFAULT_SCHEDULE.map(function(d2) {
+    return { day: d2.day, slots: d2.slots.map(function(s2) {
+      return { time: s2.time, grade: s2.grade };
+    }) };
+  });
 }
-
-/* (ص7) قارئ حصص البرايفت — نفس الشكل من غير افتراضي (فاضي = مفيش برايفت) */
-function parsePrivateSchedule(siteConfig: { [key: string]: string } | null | undefined): DaySchedule[] {
+function parsePrivateSchedule(siteConfig) {
   try {
-    var raw = siteConfig ? (siteConfig as any).private_schedule_data : null
-    if (typeof raw === 'string' && raw.trim() !== '') {
-      var parsed = JSON.parse(raw)
+    var raw = siteConfig ? siteConfig.private_schedule_data : null;
+    if (typeof raw === "string" && raw.trim() !== "") {
+      var parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        var out: DaySchedule[] = []
+        var out = [];
         for (var i = 0; i < parsed.length; i++) {
-          var d: any = parsed[i] || {}
-          var slots: ScheduleSlot[] = []
+          var d = parsed[i] || {};
+          var slots = [];
           if (Array.isArray(d.slots)) {
             for (var s = 0; s < d.slots.length; s++) {
-              var sl: any = d.slots[s] || {}
-              slots.push({ time: String(sl.time || ''), grade: String(sl.grade || '') })
+              var sl = d.slots[s] || {};
+              slots.push({ time: String(sl.time || ""), grade: String(sl.grade || "") });
             }
           }
-          out.push({ day: String(d.day || ''), slots: slots })
+          out.push({ day: String(d.day || ""), slots });
         }
-        return out
+        return out;
       }
     }
-  } catch (e) { /* فولباك: فاضي */ }
-  return []
+  } catch (e) {
+  }
+  return [];
 }
-
-// بنقارن الأسماء العربية القديمة بالجديدة: أي صف اتغير اسمه العربي
-// (وإحنا عارفين إنه نفس الصف بنفس الكود القصير أو الاسم الإنجليزي
-// أو نفس مكانه) بنرجّع { from, to } لنشرها على كل البيانات
-function detectRenames(originals: GradeItem[], current: GradeItem[]): Array<{ from: string; to: string }> {
-  var renames: Array<{ from: string; to: string }> = []
-  /* (ز15) الصف اللي اسمه موجود في الأصل مش rename — اتنقل مكانه بس */
-  var originalArs: Record<string, boolean> = {}
-  for (var z = 0; z < originals.length; z++) originalArs[(originals[z].ar || '').trim()] = true
-  var currentArs: Record<string, boolean> = {}
-  for (var c = 0; c < current.length; c++) currentArs[(current[c].ar || '').trim()] = true
+function detectRenames(originals, current) {
+  var renames = [];
+  var originalArs = {};
+  for (var z = 0; z < originals.length; z++) originalArs[(originals[z].ar || "").trim()] = true;
+  var currentArs = {};
+  for (var c = 0; c < current.length; c++) currentArs[(current[c].ar || "").trim()] = true;
   for (var i = 0; i < current.length; i++) {
-    var nu = current[i]
-    var newAr = (nu.ar || '').trim()
-    if (!newAr) continue
-    if (originalArs[newAr]) continue
-    var oldMatch: GradeItem | null = null
+    var nu = current[i];
+    var newAr = (nu.ar || "").trim();
+    if (!newAr) continue;
+    if (originalArs[newAr]) continue;
+    var oldMatch = null;
     for (var j = 0; j < originals.length; j++) {
-      var ol = originals[j]
-      var sameShort = nu.short.trim() !== '' && ol.short === nu.short.trim()
-      var sameEn = nu.en.trim() !== '' && ol.en === nu.en.trim()
-      if (sameShort || sameEn) { oldMatch = ol; break }
-    }
-    /* (ز15) المطابقة بالمكان بس لو العدد ثابت والاسم القديم اختفى من
-       القايمة الحالية — عشان إضافة صف في الأول أو الترتيب ما يترجموش
-       غلط كـ«تغيير اسم» لصف قديم ويتنشر على الداتا */
-    if (!oldMatch && originals.length === current.length && i < originals.length) {
-      var posOld = originals[i]
-      if ((posOld.ar || '').trim() && currentArs[(posOld.ar || '').trim()] !== true) oldMatch = posOld
-    }
-    var oldAr = oldMatch ? (oldMatch.ar || '').trim() : ''
-    if (oldAr && oldAr !== newAr) {
-      var dup = false
-      for (var k = 0; k < renames.length; k++) {
-        if (renames[k].from === oldAr && renames[k].to === newAr) { dup = true; break }
+      var ol = originals[j];
+      var sameShort = nu.short.trim() !== "" && ol.short === nu.short.trim();
+      var sameEn = nu.en.trim() !== "" && ol.en === nu.en.trim();
+      if (sameShort || sameEn) {
+        oldMatch = ol;
+        break;
       }
-      if (!dup) renames.push({ from: oldAr, to: newAr })
+    }
+    if (!oldMatch && originals.length === current.length && i < originals.length) {
+      var posOld = originals[i];
+      if ((posOld.ar || "").trim() && currentArs[(posOld.ar || "").trim()] !== true) oldMatch = posOld;
+    }
+    var oldAr = oldMatch ? (oldMatch.ar || "").trim() : "";
+    if (oldAr && oldAr !== newAr) {
+      var dup = false;
+      for (var k = 0; k < renames.length; k++) {
+        if (renames[k].from === oldAr && renames[k].to === newAr) {
+          dup = true;
+          break;
+        }
+      }
+      if (!dup) renames.push({ from: oldAr, to: newAr });
     }
   }
-  return renames
+  return renames;
 }
-
-/* ============================================================
-   (ص7) محرر الأيام المشترك — نفس واجهة مواعيد السنتر بالظبط
-   بيتستخدم للجدول العادي وجدول البرايفت (نفس الشكل زي ما طلب)
-   ============================================================ */
-function DayEditorList(props: {
-  days: DaySchedule[]
-  gradeOptions: GradeItem[]
-  onUpdateDay: (idx: number, day: string) => void
-  onRemoveDay: (idx: number) => void
-  onAddDay: () => void
-  onUpdateSlot: (dayIdx: number, slotIdx: number, patch: Partial<ScheduleSlot>) => void
-  onAddSlot: (dayIdx: number) => void
-  onRemoveSlot: (dayIdx: number, slotIdx: number) => void
-  addDayLabel: string
-}) {
-  return (
-    <>
+function DayEditorList(props) {
+  return <>
       <div className="grid gap-4 md:grid-cols-2">
-        {props.days.map(function (day, dayIdx) {
-          // لو اليوم مش من الأيام القياسية نضمّعه في القايمة عشان يظهر
-          var dayOptions = ARABIC_DAYS.indexOf(day.day) !== -1 ? ARABIC_DAYS : [day.day].concat(ARABIC_DAYS)
-          return (
-            <div key={dayIdx} className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-3">
-              {/* اسم اليوم + حذف اليوم */}
+        {props.days.map(function(day, dayIdx) {
+    var dayOptions = ARABIC_DAYS.indexOf(day.day) !== -1 ? ARABIC_DAYS : [day.day].concat(ARABIC_DAYS);
+    return <div key={dayIdx} className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-3">
+              {
+      /* اسم اليوم + حذف اليوم */
+    }
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary shrink-0" />
                 <select
-                  value={day.day}
-                  onChange={function (e) { props.onUpdateDay(dayIdx, e.target.value) }}
-                  className="h-10 min-h-[38px] flex-1 rounded-md border border-input bg-transparent px-3 text-sm font-bold cursor-pointer"
-                >
-                  {dayOptions.map(function (d) {
-                    return <option key={d} value={d}>{d || '— اختار اليوم —'}</option>
-                  })}
+      value={day.day}
+      onChange={function(e) {
+        props.onUpdateDay(dayIdx, e.target.value);
+      }}
+      className="h-10 min-h-[38px] flex-1 rounded-md border border-input bg-transparent px-3 text-sm font-bold cursor-pointer"
+    >
+                  {dayOptions.map(function(d) {
+      return <option key={d} value={d}>{d || "\u2014 \u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u064A\u0648\u0645 \u2014"}</option>;
+    })}
                 </select>
                 <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 shrink-0 text-red-600 hover:bg-red-500/10 hover:text-red-700"
-                  onClick={function () { props.onRemoveDay(dayIdx) }}
-                  title="حذف اليوم كله"
-                >
+      variant="ghost"
+      size="icon"
+      className="h-9 w-9 shrink-0 text-red-600 hover:bg-red-500/10 hover:text-red-700"
+      onClick={function() {
+        props.onRemoveDay(dayIdx);
+      }}
+      title="حذف اليوم كله"
+    >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
 
-              {/* حصص اليوم */}
+              {
+      /* حصص اليوم */
+    }
               <div className="space-y-2">
-                {day.slots.map(function (slot, slotIdx) {
-                  return (
-                    <div
-                      key={slotIdx}
-                      className="flex flex-wrap items-center gap-2 rounded-lg border border-border/40 bg-card p-2"
-                    >
+                {day.slots.map(function(slot, slotIdx) {
+      return <div
+        key={slotIdx}
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-border/40 bg-card p-2"
+      >
                       <Input
-                        value={slot.time}
-                        onChange={function (e) { props.onUpdateSlot(dayIdx, slotIdx, { time: e.target.value }) }}
-                        placeholder="10:00 صباحًا"
-                        className="flex-1 min-w-[125px] min-h-[38px] h-9"
-                      />
+        value={slot.time}
+        onChange={function(e) {
+          props.onUpdateSlot(dayIdx, slotIdx, { time: e.target.value });
+        }}
+        placeholder="10:00 صباحًا"
+        className="flex-1 min-w-[125px] min-h-[38px] h-9"
+      />
                       <select
-                        value={slot.grade}
-                        onChange={function (e) { props.onUpdateSlot(dayIdx, slotIdx, { grade: e.target.value }) }}
-                        className="h-9 min-h-[38px] flex-1 min-w-[135px] rounded-md border border-input bg-transparent px-2 text-sm cursor-pointer"
-                      >
+        value={slot.grade}
+        onChange={function(e) {
+          props.onUpdateSlot(dayIdx, slotIdx, { grade: e.target.value });
+        }}
+        className="h-9 min-h-[38px] flex-1 min-w-[135px] rounded-md border border-input bg-transparent px-2 text-sm cursor-pointer"
+      >
                         <option value="">اختر الصف</option>
-                        {props.gradeOptions.map(function (g) {
-                          return <option key={g.ar} value={g.ar}>{(g.emoji ? g.emoji + ' ' : '') + g.ar}</option>
-                        })}
+                        {props.gradeOptions.map(function(g) {
+        return <option key={g.ar} value={g.ar}>{(g.emoji ? g.emoji + " " : "") + g.ar}</option>;
+      })}
                       </select>
                       <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9 shrink-0 text-red-600 hover:bg-red-500/10 hover:text-red-700"
-                        onClick={function () { props.onRemoveSlot(dayIdx, slotIdx) }}
-                        title="حذف الحصة"
-                      >
+        variant="ghost"
+        size="icon"
+        className="h-9 w-9 shrink-0 text-red-600 hover:bg-red-500/10 hover:text-red-700"
+        onClick={function() {
+          props.onRemoveSlot(dayIdx, slotIdx);
+        }}
+        title="حذف الحصة"
+      >
                         <Trash2 className="h-4 w-4" />
                       </Button>
-                    </div>
-                  )
-                })}
-                {day.slots.length === 0 && (
-                  <p className="text-xs text-muted-foreground text-center py-1">مفيش حصص في اليوم ده</p>
-                )}
+                    </div>;
+    })}
+                {day.slots.length === 0 && <p className="text-xs text-muted-foreground text-center py-1">مفيش حصص في اليوم ده</p>}
                 <Button
-                  variant="outline"
-                  size="sm"
-                  className="min-h-[36px] w-full border-dashed"
-                  onClick={function () { props.onAddSlot(dayIdx) }}
-                >
+      variant="outline"
+      size="sm"
+      className="min-h-[36px] w-full border-dashed"
+      onClick={function() {
+        props.onAddSlot(dayIdx);
+      }}
+    >
                   <Plus className="h-4 w-4 ml-1" />حصة في اليوم ده
                 </Button>
               </div>
-            </div>
-          )
-        })}
+            </div>;
+  })}
       </div>
 
       <Button variant="outline" className="min-h-[38px] w-full border-dashed" onClick={props.onAddDay}>
         <CalendarPlus className="h-4 w-4 ml-1" />{props.addDayLabel}
       </Button>
-    </>
-  )
+    </>;
 }
-
 export function GradesSchedulePanel() {
-  var siteConfig = useAppStore(function (s) { return s.siteConfig })
-  var configLoaded = useAppStore(function (s) { return s.configLoaded })
-
-  // ===== القسم أ: الصفوف الدراسية =====
-  var [grades, setGrades] = useState<GradeItem[]>(function () { return gradesFromConfig(siteConfig) })
-  // نسخة من الأسماء المحفوظة حاليًا — عشان نكشف إعادة التسمية وقت الحفظ
-  var [originalGrades, setOriginalGrades] = useState<GradeItem[]>(function () { return gradesFromConfig(siteConfig) })
-  var [savingGrades, setSavingGrades] = useState(false)
-  var gradesDirtyRef = useRef(false)
-
-  // ===== القسم ب: مواعيد السنتر =====
-  var [schedule, setSchedule] = useState<DaySchedule[]>(function () { return parseSchedule(siteConfig) })
-  var [savingSchedule, setSavingSchedule] = useState(false)
-  var scheduleDirtyRef = useRef(false)
-
-  // ===== (ص7) القسم ج: حصص البرايفت =====
-  var [privateSchedule, setPrivateSchedule] = useState<DaySchedule[]>(function () { return parsePrivateSchedule(siteConfig) })
-  var [savingPrivate, setSavingPrivate] = useState(false)
-  var privateDirtyRef = useRef(false)
-
-  // لو الكونفج مش محمّل في الستور بنجيبه (نفس نمط صفحة /schedule)
-  var [configFetchStarted, setConfigFetchStarted] = useState(false)
-  useEffect(function () {
-    if (configLoaded || configFetchStarted) return
-    setConfigFetchStarted(true)
-    fetch('/api/config?fresh=' + Date.now())
-      .then(function (r) { return r.json() })
-      .then(function (data) {
-        useAppStore.getState().setSiteConfig(data || {})
-        useAppStore.getState().setConfigLoaded(true)
-      })
-      .catch(function () { /* صامت */ })
-  }, [configLoaded, configFetchStarted])
-
-  // أول ما الكونفج يوصل بنزامن الحالة المحلية مرة واحدة — بس لو
-  // المستر مبدأش يعدل (عشان ما نمسحش تعديله لو الكونفج وصل متأخر)
-  var hydratedRef = useRef(false)
-  useEffect(function () {
-    if (hydratedRef.current) return
-    if (!configLoaded && !siteConfig.grades_data && !siteConfig.schedule_data && !(siteConfig as any).private_schedule_data) return
-    hydratedRef.current = true
+  var siteConfig = useAppStore(function(s) {
+    return s.siteConfig;
+  });
+  var configLoaded = useAppStore(function(s) {
+    return s.configLoaded;
+  });
+  var [grades, setGrades] = useState(function() {
+    return gradesFromConfig(siteConfig);
+  });
+  var [originalGrades, setOriginalGrades] = useState(function() {
+    return gradesFromConfig(siteConfig);
+  });
+  var [savingGrades, setSavingGrades] = useState(false);
+  var gradesDirtyRef = useRef(false);
+  var [schedule, setSchedule] = useState(function() {
+    return parseSchedule(siteConfig);
+  });
+  var [savingSchedule, setSavingSchedule] = useState(false);
+  var scheduleDirtyRef = useRef(false);
+  var [privateSchedule, setPrivateSchedule] = useState(function() {
+    return parsePrivateSchedule(siteConfig);
+  });
+  var [savingPrivate, setSavingPrivate] = useState(false);
+  var privateDirtyRef = useRef(false);
+  var [configFetchStarted, setConfigFetchStarted] = useState(false);
+  useEffect(function() {
+    if (configLoaded || configFetchStarted) return;
+    setConfigFetchStarted(true);
+    fetch("/api/config?fresh=" + Date.now()).then(function(r) {
+      return r.json();
+    }).then(function(data) {
+      useAppStore.getState().setSiteConfig(data || {});
+      useAppStore.getState().setConfigLoaded(true);
+    }).catch(function() {
+    });
+  }, [configLoaded, configFetchStarted]);
+  var hydratedRef = useRef(false);
+  useEffect(function() {
+    if (hydratedRef.current) return;
+    if (!configLoaded && !siteConfig.grades_data && !siteConfig.schedule_data && !siteConfig.private_schedule_data) return;
+    hydratedRef.current = true;
     if (!gradesDirtyRef.current) {
-      var items = gradesFromConfig(siteConfig)
-      setGrades(items)
-      setOriginalGrades(items)
+      var items = gradesFromConfig(siteConfig);
+      setGrades(items);
+      setOriginalGrades(items);
     }
-    if (!scheduleDirtyRef.current) setSchedule(parseSchedule(siteConfig))
-    /* (ص7) ومزامنة حصص البرايفت كمان */
-    if (!privateDirtyRef.current) setPrivateSchedule(parsePrivateSchedule(siteConfig))
-  }, [configLoaded, siteConfig])
-
-  // ===== تعديل الصفوف =====
-  function updateGrade(idx: number, patch: Partial<GradeItem>) {
-    gradesDirtyRef.current = true
-    setGrades(function (prev) {
-      var next = prev.slice()
-      next[idx] = { ...next[idx], ...patch }
-      return next
-    })
+    if (!scheduleDirtyRef.current) setSchedule(parseSchedule(siteConfig));
+    if (!privateDirtyRef.current) setPrivateSchedule(parsePrivateSchedule(siteConfig));
+  }, [configLoaded, siteConfig]);
+  function updateGrade(idx, patch) {
+    gradesDirtyRef.current = true;
+    setGrades(function(prev) {
+      var next = prev.slice();
+      next[idx] = { ...next[idx], ...patch };
+      return next;
+    });
   }
-
   function addGrade() {
-    gradesDirtyRef.current = true
-    setGrades(function (prev) {
-      return prev.concat([{ ar: '', en: '', emoji: '🎓', short: '' }])
-    })
+    gradesDirtyRef.current = true;
+    setGrades(function(prev) {
+      return prev.concat([{ ar: "", en: "", emoji: "\u{1F393}", short: "" }]);
+    });
   }
-
-  /* (ز15) إضافة صف في أول القايمة — طلب المستر: «خليني أقدر أضيف حاجة في الأول» */
   function addGradeAtTop() {
-    gradesDirtyRef.current = true
-    setGrades(function (prev) {
-      return [{ ar: '', en: '', emoji: '🎓', short: '' }].concat(prev)
-    })
+    gradesDirtyRef.current = true;
+    setGrades(function(prev) {
+      return [{ ar: "", en: "", emoji: "\u{1F393}", short: "" }].concat(prev);
+    });
   }
-
-  /* (ز15) ترتيب الصفوف يدويًا — اللي فوق في اللوحة بيظهر الأول في كل المنصة */
-  function moveGrade(idx: number, dir: -1 | 1) {
-    gradesDirtyRef.current = true
-    setGrades(function (prev) {
-      var j = idx + dir
-      if (j < 0 || j >= prev.length) return prev
-      var next = prev.slice()
-      var tmp = next[idx]
-      next[idx] = next[j]
-      next[j] = tmp
-      return next
-    })
+  function moveGrade(idx, dir) {
+    gradesDirtyRef.current = true;
+    setGrades(function(prev) {
+      var j = idx + dir;
+      if (j < 0 || j >= prev.length) return prev;
+      var next = prev.slice();
+      var tmp = next[idx];
+      next[idx] = next[j];
+      next[j] = tmp;
+      return next;
+    });
   }
-
-  function removeGrade(idx: number) {
-    gradesDirtyRef.current = true
-    setGrades(function (prev) {
-      return prev.filter(function (_, i) { return i !== idx })
-    })
+  function removeGrade(idx) {
+    gradesDirtyRef.current = true;
+    setGrades(function(prev) {
+      return prev.filter(function(_, i) {
+        return i !== idx;
+      });
+    });
   }
-
   async function saveGrades() {
-    // تحقق: كل صف لازم يكون ليه اسم عربي
     for (var i = 0; i < grades.length; i++) {
       if (!grades[i].ar.trim()) {
-        toast.error('الصف رقم ' + (i + 1) + ' ناقص اسمه بالعربي — اكتب الاسم أو احذف الصف')
-        return
+        toast.error("\u0627\u0644\u0635\u0641 \u0631\u0642\u0645 " + (i + 1) + " \u0646\u0627\u0642\u0635 \u0627\u0633\u0645\u0647 \u0628\u0627\u0644\u0639\u0631\u0628\u064A \u2014 \u0627\u0643\u062A\u0628 \u0627\u0644\u0627\u0633\u0645 \u0623\u0648 \u0627\u062D\u0630\u0641 \u0627\u0644\u0635\u0641");
+        return;
       }
       for (var j = i + 1; j < grades.length; j++) {
         if (grades[i].ar.trim() === grades[j].ar.trim()) {
-          toast.error('فيه صفين بنفس الاسم: ' + grades[i].ar.trim() + ' — لازم كل صف ليه اسم مختلف')
-          return
+          toast.error("\u0641\u064A\u0647 \u0635\u0641\u064A\u0646 \u0628\u0646\u0641\u0633 \u0627\u0644\u0627\u0633\u0645: " + grades[i].ar.trim() + " \u2014 \u0644\u0627\u0632\u0645 \u0643\u0644 \u0635\u0641 \u0644\u064A\u0647 \u0627\u0633\u0645 \u0645\u062E\u062A\u0644\u0641");
+          return;
         }
       }
     }
-    // نكشف إعادة التسمية قبل الحفظ (بنقارن بالأسماء المحفوظة)
-    var renames = detectRenames(originalGrades, grades)
-    setSavingGrades(true)
+    var renames = detectRenames(originalGrades, grades);
+    setSavingGrades(true);
     try {
-      var value = JSON.stringify(grades.map(function (g) {
-        return { ar: g.ar.trim(), en: g.en.trim(), emoji: g.emoji.trim(), short: g.short.trim() }
-      }))
-      var res = await fetch('/api/site-config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: 'grades_data', value: value }),
-      })
-      if (!res.ok) throw new Error('save failed')
-      // تحديث الكونفج في الستور فورًا (كل شاشات المنصة بتقرأ منه)
-      var st = useAppStore.getState()
-      st.setSiteConfig({ ...st.siteConfig, grades_data: value })
-      setOriginalGrades(grades.map(function (g) { return { ...g } }))
-      gradesDirtyRef.current = false
-      toast.success('تم حفظ الصفوف الدراسية | Grades saved')
-      // نشر إعادة التسمية على كل الطلاب والواجبات والامتحانات
+      var value = JSON.stringify(grades.map(function(g) {
+        return { ar: g.ar.trim(), en: g.en.trim(), emoji: g.emoji.trim(), short: g.short.trim() };
+      }));
+      var res = await fetch("/api/site-config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: "grades_data", value })
+      });
+      if (!res.ok) throw new Error("save failed");
+      var st = useAppStore.getState();
+      st.setSiteConfig({ ...st.siteConfig, grades_data: value });
+      setOriginalGrades(grades.map(function(g) {
+        return { ...g };
+      }));
+      gradesDirtyRef.current = false;
+      toast.success("\u062A\u0645 \u062D\u0641\u0638 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u062F\u0631\u0627\u0633\u064A\u0629 | Grades saved");
       if (renames.length > 0) {
         try {
-          var rr = await fetch('/api/grades/apply-rename', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ renames: renames }),
-          })
+          var rr = await fetch("/api/grades/apply-rename", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ renames })
+          });
           if (rr.ok) {
-            toast.success('اسم الصف اتحديث عند كل الطلاب والواجبات', {
-              description: renames.map(function (r) { return r.from + ' ← ' + r.to }).join(' | '),
-            })
+            toast.success("\u0627\u0633\u0645 \u0627\u0644\u0635\u0641 \u0627\u062A\u062D\u062F\u064A\u062B \u0639\u0646\u062F \u0643\u0644 \u0627\u0644\u0637\u0644\u0627\u0628 \u0648\u0627\u0644\u0648\u0627\u062C\u0628\u0627\u062A", {
+              description: renames.map(function(r) {
+                return r.from + " \u2190 " + r.to;
+              }).join(" | ")
+            });
           } else {
-            toast.error('الصفوف اتحفظت لكن نشر إعادة التسمية فشل — جرب احفظ تاني')
+            toast.error("\u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u062A\u062D\u0641\u0638\u062A \u0644\u0643\u0646 \u0646\u0634\u0631 \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062A\u0633\u0645\u064A\u0629 \u0641\u0634\u0644 \u2014 \u062C\u0631\u0628 \u0627\u062D\u0641\u0638 \u062A\u0627\u0646\u064A");
           }
         } catch (e) {
-          toast.error('الصفوف اتحفظت لكن نشر إعادة التسمية فشل — جرب احفظ تاني')
+          toast.error("\u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u062A\u062D\u0641\u0638\u062A \u0644\u0643\u0646 \u0646\u0634\u0631 \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062A\u0633\u0645\u064A\u0629 \u0641\u0634\u0644 \u2014 \u062C\u0631\u0628 \u0627\u062D\u0641\u0638 \u062A\u0627\u0646\u064A");
         }
       }
     } catch (e) {
-      toast.error('خطأ في حفظ الصفوف')
+      toast.error("\u062E\u0637\u0623 \u0641\u064A \u062D\u0641\u0638 \u0627\u0644\u0635\u0641\u0648\u0641");
     }
-    setSavingGrades(false)
+    setSavingGrades(false);
   }
-
-  // ===== تعديل المواعيد — (ص7) المعممة على الجدولين (عادي + برايفت) =====
-  function makeDayHandlers(
-    setter: React.Dispatch<React.SetStateAction<DaySchedule[]>>,
-    dirtyRef: React.MutableRefObject<boolean>
-  ) {
-    function updateDay(idx: number, day: string) {
-      dirtyRef.current = true
-      setter(function (prev) {
-        return prev.map(function (d, i) {
-          return i === idx ? { ...d, day: day } : d
-        })
-      })
+  function makeDayHandlers(setter, dirtyRef) {
+    function updateDay(idx, day) {
+      dirtyRef.current = true;
+      setter(function(prev) {
+        return prev.map(function(d, i) {
+          return i === idx ? { ...d, day } : d;
+        });
+      });
     }
-    function removeDay(idx: number) {
-      dirtyRef.current = true
-      setter(function (prev) {
-        return prev.filter(function (_, i) { return i !== idx })
-      })
+    function removeDay(idx) {
+      dirtyRef.current = true;
+      setter(function(prev) {
+        return prev.filter(function(_, i) {
+          return i !== idx;
+        });
+      });
     }
     function addDay() {
-      dirtyRef.current = true
-      setter(function (prev) {
-        // نختار أول يوم من الأسبوع مش مستخدم عشان الـ Select يبان معبّي
-        var used: Record<string, boolean> = {}
-        for (var i = 0; i < prev.length; i++) used[prev[i].day] = true
-        var day = ''
+      dirtyRef.current = true;
+      setter(function(prev) {
+        var used = {};
+        for (var i = 0; i < prev.length; i++) used[prev[i].day] = true;
+        var day = "";
         for (var j = 0; j < ARABIC_DAYS.length; j++) {
-          if (!used[ARABIC_DAYS[j]]) { day = ARABIC_DAYS[j]; break }
+          if (!used[ARABIC_DAYS[j]]) {
+            day = ARABIC_DAYS[j];
+            break;
+          }
         }
-        if (!day) day = ARABIC_DAYS[prev.length % ARABIC_DAYS.length]
-        return prev.concat([{ day: day, slots: [{ time: '', grade: '' }] }])
-      })
+        if (!day) day = ARABIC_DAYS[prev.length % ARABIC_DAYS.length];
+        return prev.concat([{ day, slots: [{ time: "", grade: "" }] }]);
+      });
     }
-    function updateSlot(dayIdx: number, slotIdx: number, patch: Partial<ScheduleSlot>) {
-      dirtyRef.current = true
-      setter(function (prev) {
-        return prev.map(function (d, i) {
-          if (i !== dayIdx) return d
-          var slots = d.slots.slice()
-          slots[slotIdx] = { ...slots[slotIdx], ...patch }
-          return { ...d, slots: slots }
-        })
-      })
+    function updateSlot(dayIdx, slotIdx, patch) {
+      dirtyRef.current = true;
+      setter(function(prev) {
+        return prev.map(function(d, i) {
+          if (i !== dayIdx) return d;
+          var slots = d.slots.slice();
+          slots[slotIdx] = { ...slots[slotIdx], ...patch };
+          return { ...d, slots };
+        });
+      });
     }
-    function addSlot(dayIdx: number) {
-      dirtyRef.current = true
-      setter(function (prev) {
-        return prev.map(function (d, i) {
-          return i === dayIdx ? { ...d, slots: d.slots.concat([{ time: '', grade: '' }]) } : d
-        })
-      })
+    function addSlot(dayIdx) {
+      dirtyRef.current = true;
+      setter(function(prev) {
+        return prev.map(function(d, i) {
+          return i === dayIdx ? { ...d, slots: d.slots.concat([{ time: "", grade: "" }]) } : d;
+        });
+      });
     }
-    function removeSlot(dayIdx: number, slotIdx: number) {
-      dirtyRef.current = true
-      setter(function (prev) {
-        return prev.map(function (d, i) {
-          if (i !== dayIdx) return d
-          return { ...d, slots: d.slots.filter(function (_, si) { return si !== slotIdx }) }
-        })
-      })
+    function removeSlot(dayIdx, slotIdx) {
+      dirtyRef.current = true;
+      setter(function(prev) {
+        return prev.map(function(d, i) {
+          if (i !== dayIdx) return d;
+          return { ...d, slots: d.slots.filter(function(_, si) {
+            return si !== slotIdx;
+          }) };
+        });
+      });
     }
-    return { updateDay: updateDay, removeDay: removeDay, addDay: addDay, updateSlot: updateSlot, addSlot: addSlot, removeSlot: removeSlot }
+    return { updateDay, removeDay, addDay, updateSlot, addSlot, removeSlot };
   }
-
-  var regHandlers = makeDayHandlers(setSchedule, scheduleDirtyRef)
-  var privHandlers = makeDayHandlers(setPrivateSchedule, privateDirtyRef)
-
-  // خيارات الصف في حصص الجدول = الصفوف الحالية في القسم أ
-  // (+ أي صف قديم مستخدم في الجدولين مش موجود في القايمة عشان ميختفيش)
-  var slotGradeOptions: GradeItem[] = grades.filter(function (g) { return g.ar.trim() !== '' })
-  var knownGrades: Record<string, boolean> = {}
-  for (var gIdx = 0; gIdx < slotGradeOptions.length; gIdx++) knownGrades[slotGradeOptions[gIdx].ar] = true
-  var extraOptions: GradeItem[] = []
-  function collectExtra(days: DaySchedule[]) {
+  var regHandlers = makeDayHandlers(setSchedule, scheduleDirtyRef);
+  var privHandlers = makeDayHandlers(setPrivateSchedule, privateDirtyRef);
+  var slotGradeOptions = grades.filter(function(g) {
+    return g.ar.trim() !== "";
+  });
+  var knownGrades = {};
+  for (var gIdx = 0; gIdx < slotGradeOptions.length; gIdx++) knownGrades[slotGradeOptions[gIdx].ar] = true;
+  var extraOptions = [];
+  function collectExtra(days) {
     for (var dIdx = 0; dIdx < days.length; dIdx++) {
-      var daySlots = days[dIdx].slots
+      var daySlots = days[dIdx].slots;
       for (var sIdx = 0; sIdx < daySlots.length; sIdx++) {
-        var gr = daySlots[sIdx].grade.trim()
+        var gr = daySlots[sIdx].grade.trim();
         if (gr && !knownGrades[gr]) {
-          knownGrades[gr] = true
-          extraOptions.push({ ar: gr, en: '', emoji: '', short: '' })
+          knownGrades[gr] = true;
+          extraOptions.push({ ar: gr, en: "", emoji: "", short: "" });
         }
       }
     }
   }
-  collectExtra(schedule)
-  collectExtra(privateSchedule) /* (ص7) وصفود البرايفت كمان */
-  slotGradeOptions = slotGradeOptions.concat(extraOptions)
-
+  collectExtra(schedule);
+  collectExtra(privateSchedule);
+  slotGradeOptions = slotGradeOptions.concat(extraOptions);
   async function saveSchedule() {
-    // تحقق: كل يوم ليه اسم وكل حصة ليه صف
     for (var i = 0; i < schedule.length; i++) {
       if (!schedule[i].day.trim()) {
-        toast.error('فيه يوم من غير اسم — اختار اليوم من القايمة أو احذف الكارت')
-        return
+        toast.error("\u0641\u064A\u0647 \u064A\u0648\u0645 \u0645\u0646 \u063A\u064A\u0631 \u0627\u0633\u0645 \u2014 \u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u064A\u0648\u0645 \u0645\u0646 \u0627\u0644\u0642\u0627\u064A\u0645\u0629 \u0623\u0648 \u0627\u062D\u0630\u0641 \u0627\u0644\u0643\u0627\u0631\u062A");
+        return;
       }
       for (var j = 0; j < schedule[i].slots.length; j++) {
         if (!schedule[i].slots[j].grade.trim()) {
-          toast.error('في حصة من غير صف في يوم ' + schedule[i].day + ' — اختار الصف أو احذف الحصة')
-          return
+          toast.error("\u0641\u064A \u062D\u0635\u0629 \u0645\u0646 \u063A\u064A\u0631 \u0635\u0641 \u0641\u064A \u064A\u0648\u0645 " + schedule[i].day + " \u2014 \u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u0635\u0641 \u0623\u0648 \u0627\u062D\u0630\u0641 \u0627\u0644\u062D\u0635\u0629");
+          return;
         }
       }
     }
-    setSavingSchedule(true)
+    setSavingSchedule(true);
     try {
-      var value = JSON.stringify(schedule.map(function (d) {
+      var value = JSON.stringify(schedule.map(function(d) {
         return {
           day: d.day,
-          slots: d.slots.map(function (s) { return { time: s.time.trim(), grade: s.grade.trim() } }),
-        }
-      }))
-      var res = await fetch('/api/site-config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: 'schedule_data', value: value }),
-      })
-      if (!res.ok) throw new Error('save failed')
-      var st = useAppStore.getState()
-      st.setSiteConfig({ ...st.siteConfig, schedule_data: value })
-      scheduleDirtyRef.current = false
-      toast.success('تم حفظ مواعيد السنتر | Schedule saved')
+          slots: d.slots.map(function(s) {
+            return { time: s.time.trim(), grade: s.grade.trim() };
+          })
+        };
+      }));
+      var res = await fetch("/api/site-config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: "schedule_data", value })
+      });
+      if (!res.ok) throw new Error("save failed");
+      var st = useAppStore.getState();
+      st.setSiteConfig({ ...st.siteConfig, schedule_data: value });
+      scheduleDirtyRef.current = false;
+      toast.success("\u062A\u0645 \u062D\u0641\u0638 \u0645\u0648\u0627\u0639\u064A\u062F \u0627\u0644\u0633\u0646\u062A\u0631 | Schedule saved");
     } catch (e) {
-      toast.error('خطأ في حفظ المواعيد')
+      toast.error("\u062E\u0637\u0623 \u0641\u064A \u062D\u0641\u0638 \u0627\u0644\u0645\u0648\u0627\u0639\u064A\u062F");
     }
-    setSavingSchedule(false)
+    setSavingSchedule(false);
   }
-
-  /* (ص7) حفظ حصص البرايفت — نفس منطق المواعيد العادية بمفتاح تاني.
-     لو القايمة فضيت خالص بنحفظ '' عشان القسم يختفي من صفحة الطلاب */
   async function savePrivateSchedule() {
     for (var i = 0; i < privateSchedule.length; i++) {
       if (!privateSchedule[i].day.trim()) {
-        toast.error('فيه يوم برايفت من غير اسم — اختار اليوم أو احذف الكارت')
-        return
+        toast.error("\u0641\u064A\u0647 \u064A\u0648\u0645 \u0628\u0631\u0627\u064A\u0641\u062A \u0645\u0646 \u063A\u064A\u0631 \u0627\u0633\u0645 \u2014 \u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u064A\u0648\u0645 \u0623\u0648 \u0627\u062D\u0630\u0641 \u0627\u0644\u0643\u0627\u0631\u062A");
+        return;
       }
       for (var j = 0; j < privateSchedule[i].slots.length; j++) {
         if (!privateSchedule[i].slots[j].grade.trim()) {
-          toast.error('في حصة برايفت من غير صف في يوم ' + privateSchedule[i].day + ' — اختار الصف أو احذف الحصة')
-          return
+          toast.error("\u0641\u064A \u062D\u0635\u0629 \u0628\u0631\u0627\u064A\u0641\u062A \u0645\u0646 \u063A\u064A\u0631 \u0635\u0641 \u0641\u064A \u064A\u0648\u0645 " + privateSchedule[i].day + " \u2014 \u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u0635\u0641 \u0623\u0648 \u0627\u062D\u0630\u0641 \u0627\u0644\u062D\u0635\u0629");
+          return;
         }
       }
     }
-    setSavingPrivate(true)
+    setSavingPrivate(true);
     try {
-      var value = privateSchedule.length === 0
-        ? ''
-        : JSON.stringify(privateSchedule.map(function (d) {
-            return {
-              day: d.day,
-              slots: d.slots.map(function (s) { return { time: s.time.trim(), grade: s.grade.trim() } }),
-            }
-          }))
-      var res = await fetch('/api/site-config', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: 'private_schedule_data', value: value }),
-      })
-      if (!res.ok) throw new Error('save failed')
-      var st = useAppStore.getState()
-      ;(st.setSiteConfig as any)({ ...st.siteConfig, private_schedule_data: value })
-      privateDirtyRef.current = false
+      var value = privateSchedule.length === 0 ? "" : JSON.stringify(privateSchedule.map(function(d) {
+        return {
+          day: d.day,
+          slots: d.slots.map(function(s) {
+            return { time: s.time.trim(), grade: s.grade.trim() };
+          })
+        };
+      }));
+      var res = await fetch("/api/site-config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: "private_schedule_data", value })
+      });
+      if (!res.ok) throw new Error("save failed");
+      var st = useAppStore.getState();
+      st.setSiteConfig({ ...st.siteConfig, private_schedule_data: value });
+      privateDirtyRef.current = false;
       if (privateSchedule.length === 0) {
-        toast.success('اتمسحت حصص البرايفت — القسم هيختفي من صفحة الطلاب')
+        toast.success("\u0627\u062A\u0645\u0633\u062D\u062A \u062D\u0635\u0635 \u0627\u0644\u0628\u0631\u0627\u064A\u0641\u062A \u2014 \u0627\u0644\u0642\u0633\u0645 \u0647\u064A\u062E\u062A\u0641\u064A \u0645\u0646 \u0635\u0641\u062D\u0629 \u0627\u0644\u0637\u0644\u0627\u0628");
       } else {
-        toast.success('تم حفظ حصص البرايفت | Private classes saved')
+        toast.success("\u062A\u0645 \u062D\u0641\u0638 \u062D\u0635\u0635 \u0627\u0644\u0628\u0631\u0627\u064A\u0641\u062A | Private classes saved");
       }
     } catch (e) {
-      toast.error('خطأ في حفظ حصص البرايفت')
+      toast.error("\u062E\u0637\u0623 \u0641\u064A \u062D\u0641\u0638 \u062D\u0635\u0635 \u0627\u0644\u0628\u0631\u0627\u064A\u0641\u062A");
     }
-    setSavingPrivate(false)
+    setSavingPrivate(false);
   }
-
-  return (
-    <div className="space-y-6">
-      {/* ================= القسم أ: الصفوف الدراسية ================= */}
+  return <div className="space-y-6">
+      {
+    /* ================= القسم أ: الصفوف الدراسية ================= */
+  }
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex flex-wrap items-center justify-between gap-2">
@@ -640,7 +576,7 @@ export function GradesSchedulePanel() {
               </Button>
               <Button size="sm" className="min-h-[36px]" onClick={saveGrades} disabled={savingGrades}>
                 {savingGrades ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                {savingGrades ? 'جاري الحفظ...' : 'حفظ الصفوف'}
+                {savingGrades ? "\u062C\u0627\u0631\u064A \u0627\u0644\u062D\u0641\u0638..." : "\u062D\u0641\u0638 \u0627\u0644\u0635\u0641\u0648\u0641"}
               </Button>
             </div>
           </CardTitle>
@@ -650,82 +586,94 @@ export function GradesSchedulePanel() {
             الإيموجي بيظهر جنب اسم الصف في كل المنصة (فوق الصورة). لو غيرت اسم صف بالعربي واحفظت،
             الاسم الجديد بيتنشر تلقائيًا على كل الطلاب والفيديوهات والواجبات والامتحانات.
           </p>
-          {grades.map(function (g, idx) {
-            return (
-              <div
-                key={idx}
-                className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/20 p-2.5"
-              >
+          {grades.map(function(g, idx) {
+    return <div
+      key={idx}
+      className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/20 p-2.5"
+    >
                 <Input
-                  value={g.emoji}
-                  onChange={function (e) { updateGrade(idx, { emoji: e.target.value }) }}
-                  placeholder="6️⃣"
-                  maxLength={4}
-                  title="إيموجي الصف — اللي بيظهر فوق الصورة"
-                  className="w-14 text-center text-lg px-1 min-h-[38px]"
-                />
+      value={g.emoji}
+      onChange={function(e) {
+        updateGrade(idx, { emoji: e.target.value });
+      }}
+      placeholder="6️⃣"
+      maxLength={4}
+      title="إيموجي الصف — اللي بيظهر فوق الصورة"
+      className="w-14 text-center text-lg px-1 min-h-[38px]"
+    />
                 <Input
-                  value={g.ar}
-                  onChange={function (e) { updateGrade(idx, { ar: e.target.value }) }}
-                  placeholder="الاسم بالعربي"
-                  className="flex-1 min-w-[150px] min-h-[38px]"
-                />
+      value={g.ar}
+      onChange={function(e) {
+        updateGrade(idx, { ar: e.target.value });
+      }}
+      placeholder="الاسم بالعربي"
+      className="flex-1 min-w-[150px] min-h-[38px]"
+    />
                 <Input
-                  value={g.en}
-                  onChange={function (e) { updateGrade(idx, { en: e.target.value }) }}
-                  placeholder="English name"
-                  dir="ltr"
-                  className="flex-1 min-w-[120px] min-h-[38px]"
-                />
+      value={g.en}
+      onChange={function(e) {
+        updateGrade(idx, { en: e.target.value });
+      }}
+      placeholder="English name"
+      dir="ltr"
+      className="flex-1 min-w-[120px] min-h-[38px]"
+    />
                 <Input
-                  value={g.short}
-                  onChange={function (e) { updateGrade(idx, { short: e.target.value }) }}
-                  placeholder="G6"
-                  dir="ltr"
-                  title="الكود القصير"
-                  className="w-20 min-h-[38px]"
-                />
+      value={g.short}
+      onChange={function(e) {
+        updateGrade(idx, { short: e.target.value });
+      }}
+      placeholder="G6"
+      dir="ltr"
+      title="الكود القصير"
+      className="w-20 min-h-[38px]"
+    />
                 <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 shrink-0 text-muted-foreground hover:bg-muted"
-                  onClick={function () { moveGrade(idx, -1) }}
-                  disabled={idx === 0}
-                  title="تحريك الصف لفوق"
-                >
+      variant="ghost"
+      size="icon"
+      className="h-9 w-9 shrink-0 text-muted-foreground hover:bg-muted"
+      onClick={function() {
+        moveGrade(idx, -1);
+      }}
+      disabled={idx === 0}
+      title="تحريك الصف لفوق"
+    >
                   <ChevronUp className="h-4 w-4" />
                 </Button>
                 <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 shrink-0 text-muted-foreground hover:bg-muted"
-                  onClick={function () { moveGrade(idx, 1) }}
-                  disabled={idx === grades.length - 1}
-                  title="تحريك الصف لتحت"
-                >
+      variant="ghost"
+      size="icon"
+      className="h-9 w-9 shrink-0 text-muted-foreground hover:bg-muted"
+      onClick={function() {
+        moveGrade(idx, 1);
+      }}
+      disabled={idx === grades.length - 1}
+      title="تحريك الصف لتحت"
+    >
                   <ChevronDown className="h-4 w-4" />
                 </Button>
                 <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 shrink-0 text-red-600 hover:bg-red-500/10 hover:text-red-700"
-                  onClick={function () { removeGrade(idx) }}
-                  title="حذف الصف"
-                >
+      variant="ghost"
+      size="icon"
+      className="h-9 w-9 shrink-0 text-red-600 hover:bg-red-500/10 hover:text-red-700"
+      onClick={function() {
+        removeGrade(idx);
+      }}
+      title="حذف الصف"
+    >
                   <Trash2 className="h-4 w-4" />
                 </Button>
-              </div>
-            )
-          })}
-          {grades.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-4">
+              </div>;
+  })}
+          {grades.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">
               مفيش صفوف — اضغط «إضافة صف» وابدأ القايمة
-            </p>
-          )}
+            </p>}
         </CardContent>
       </Card>
 
-      {/* ================= القسم ب: مواعيد السنتر ================= */}
+      {
+    /* ================= القسم ب: مواعيد السنتر ================= */
+  }
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex flex-wrap items-center justify-between gap-2">
@@ -735,7 +683,7 @@ export function GradesSchedulePanel() {
             </span>
             <Button size="sm" className="min-h-[36px]" onClick={saveSchedule} disabled={savingSchedule}>
               {savingSchedule ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {savingSchedule ? 'جاري الحفظ...' : 'حفظ المواعيد'}
+              {savingSchedule ? "\u062C\u0627\u0631\u064A \u0627\u0644\u062D\u0641\u0638..." : "\u062D\u0641\u0638 \u0627\u0644\u0645\u0648\u0627\u0639\u064A\u062F"}
             </Button>
           </CardTitle>
         </CardHeader>
@@ -745,20 +693,22 @@ export function GradesSchedulePanel() {
             وتزوّد حصة أو تحذف حصة في أي يوم — واختار الصف من قايمة الصفوف اللي فوق.
           </p>
           <DayEditorList
-            days={schedule}
-            gradeOptions={slotGradeOptions}
-            onUpdateDay={regHandlers.updateDay}
-            onRemoveDay={regHandlers.removeDay}
-            onAddDay={regHandlers.addDay}
-            onUpdateSlot={regHandlers.updateSlot}
-            onAddSlot={regHandlers.addSlot}
-            onRemoveSlot={regHandlers.removeSlot}
-            addDayLabel="إضافة يوم"
-          />
+    days={schedule}
+    gradeOptions={slotGradeOptions}
+    onUpdateDay={regHandlers.updateDay}
+    onRemoveDay={regHandlers.removeDay}
+    onAddDay={regHandlers.addDay}
+    onUpdateSlot={regHandlers.updateSlot}
+    onAddSlot={regHandlers.addSlot}
+    onRemoveSlot={regHandlers.removeSlot}
+    addDayLabel="إضافة يوم"
+  />
         </CardContent>
       </Card>
 
-      {/* ================= (ص7) القسم ج: حصص البرايفت ================= */}
+      {
+    /* ================= (ص7) القسم ج: حصص البرايفت ================= */
+  }
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex flex-wrap items-center justify-between gap-2">
@@ -768,7 +718,7 @@ export function GradesSchedulePanel() {
             </span>
             <Button size="sm" className="min-h-[36px]" onClick={savePrivateSchedule} disabled={savingPrivate}>
               {savingPrivate ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {savingPrivate ? 'جاري الحفظ...' : 'حفظ حصص البرايفت'}
+              {savingPrivate ? "\u062C\u0627\u0631\u064A \u0627\u0644\u062D\u0641\u0638..." : "\u062D\u0641\u0638 \u062D\u0635\u0635 \u0627\u0644\u0628\u0631\u0627\u064A\u0641\u062A"}
             </Button>
           </CardTitle>
         </CardHeader>
@@ -777,29 +727,24 @@ export function GradesSchedulePanel() {
             نفس شكل الحصص العادية بالظبط بس بتظهر للطلاب في قسم «حصص البرايفت» في آخر صفحة مواعيد السنتر
             (الطالب يدوس عليها تظهر له كل الحصص). لو سيبتها فاضية واحفظت — القسم بيختفي من صفحة الطلاب.
           </p>
-          {privateSchedule.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border/60 bg-muted/20 px-4 py-6 text-center">
+          {privateSchedule.length === 0 ? <div className="rounded-xl border border-dashed border-border/60 bg-muted/20 px-4 py-6 text-center">
               <Lock className="h-5 w-5 text-muted-foreground mx-auto mb-2" />
               <p className="text-sm text-muted-foreground mb-3">مفيش حصص برايفت لسه — ابدأ بإضافة يوم</p>
               <Button variant="outline" className="min-h-[38px] border-dashed" onClick={privHandlers.addDay}>
                 <CalendarPlus className="h-4 w-4 ml-1" />إضافة يوم برايفت
               </Button>
-            </div>
-          ) : (
-            <DayEditorList
-              days={privateSchedule}
-              gradeOptions={slotGradeOptions}
-              onUpdateDay={privHandlers.updateDay}
-              onRemoveDay={privHandlers.removeDay}
-              onAddDay={privHandlers.addDay}
-              onUpdateSlot={privHandlers.updateSlot}
-              onAddSlot={privHandlers.addSlot}
-              onRemoveSlot={privHandlers.removeSlot}
-              addDayLabel="إضافة يوم برايفت"
-            />
-          )}
+            </div> : <DayEditorList
+    days={privateSchedule}
+    gradeOptions={slotGradeOptions}
+    onUpdateDay={privHandlers.updateDay}
+    onRemoveDay={privHandlers.removeDay}
+    onAddDay={privHandlers.addDay}
+    onUpdateSlot={privHandlers.updateSlot}
+    onAddSlot={privHandlers.addSlot}
+    onRemoveSlot={privHandlers.removeSlot}
+    addDayLabel="إضافة يوم برايفت"
+  />}
         </CardContent>
       </Card>
-    </div>
-  )
+    </div>;
 }

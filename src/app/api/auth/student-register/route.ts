@@ -1,51 +1,41 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { storeGrade, displayGrade } from "@/lib/grade-names";
 import { db } from "@/lib/db";
-
 export const dynamic = "force-dynamic";
-
-export async function POST(req: NextRequest) {
+export async function POST(req) {
   try {
     const body = await req.json().catch(() => ({}));
     const { name, phone, password, grade, parentName, parentPhone } = body;
-
     if (!name || !phone || !password) {
       return NextResponse.json(
-        { error: "الرجاء إدخال الاسم، رقم الهاتف، وكلمة المرور" },
+        { error: "\u0627\u0644\u0631\u062C\u0627\u0621 \u0625\u062F\u062E\u0627\u0644 \u0627\u0644\u0627\u0633\u0645\u060C \u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062A\u0641\u060C \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631" },
         { status: 400 }
       );
     }
-
     const cleanPhone = String(phone).trim();
-
-    // التحقق هل رقم الهاتف مسجل مسبقاً
     const existing = await db.student.findUnique({
-      where: { phone: cleanPhone },
+      where: { phone: cleanPhone }
     });
-
     if (existing) {
       return NextResponse.json(
-        { error: "رقم الهاتف مسجل مسبقاً، يمكنك تسجيل الدخول مباشرة" },
+        { error: "\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062A\u0641 \u0645\u0633\u062C\u0644 \u0645\u0633\u0628\u0642\u0627\u064B\u060C \u064A\u0645\u0643\u0646\u0643 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0645\u0628\u0627\u0634\u0631\u0629" },
         { status: 400 }
       );
     }
-
-    // إنشاء حساب الطالب بنجاح
     const student = await db.student.create({
       data: {
         name: String(name).trim(),
         phone: cleanPhone,
         password: String(password),
-        grade: storeGrade(grade) || "تالتة إعدادي",
+        grade: storeGrade(grade) || "\u062A\u0627\u0644\u062A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A",
         parentName: parentName ? String(parentName).trim() : "",
         parentPhone: parentPhone ? String(parentPhone).trim() : "",
         status: "active",
         isPaidAccess: false,
         loginCount: 1,
-        lastLogin: new Date(),
-      },
+        lastLogin: /* @__PURE__ */ new Date()
+      }
     });
-
     return NextResponse.json({
       success: true,
       student: {
@@ -54,12 +44,12 @@ export async function POST(req: NextRequest) {
         phone: student.phone,
         grade: displayGrade(student.grade),
         status: student.status,
-        isPaidAccess: student.isPaidAccess,
-      },
+        isPaidAccess: student.isPaidAccess
+      }
     });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message || "حدث خطأ أثناء إنشاء الحساب" },
+      { error: error.message || "\u062D\u062F\u062B \u062E\u0637\u0623 \u0623\u062B\u0646\u0627\u0621 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u062D\u0633\u0627\u0628" },
       { status: 500 }
     );
   }

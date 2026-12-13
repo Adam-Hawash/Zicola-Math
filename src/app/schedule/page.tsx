@@ -1,129 +1,112 @@
-'use client'
-
-import { Button } from '@/components/ui/button'
-import { useAppStore } from '@/stores/app-store'
-import { useEffect, useState } from 'react'
-import { CalendarClock, ArrowRight, BookOpen } from 'lucide-react'
-import { PlatformLoader } from '@/components/PlatformLoader'
-/* (و64) زراير الثيم + اللغة الموحدة في كل المنصة */
-import { PlatformToggles } from '@/components/platform-toggles'
-/* (و71) ترجمة حسب لغة الزائر */
-import { useLangStore, pickConfig, useT } from '@/lib/i18n'
-import Link from 'next/link'
-/* (ص8) رندر كروت الأيام المشترك */
-import { ScheduleDayGrid, type DaySchedule } from '@/components/ScheduleDayGrid'
-
-// Default schedule - editable from admin via siteConfig.schedule_data (JSON)
-const DEFAULT_SCHEDULE: DaySchedule[] = [
+"use client";
+import { Button } from "@/components/ui/button";
+import { useAppStore } from "@/stores/app-store";
+import { useEffect, useState } from "react";
+import { CalendarClock, ArrowRight, BookOpen } from "lucide-react";
+import { PlatformLoader } from "@/components/PlatformLoader";
+import { PlatformToggles } from "@/components/platform-toggles";
+import { useLangStore, pickConfig, useT } from "@/lib/i18n";
+import Link from "next/link";
+import { ScheduleDayGrid } from "@/components/ScheduleDayGrid";
+const DEFAULT_SCHEDULE = [
   {
-    day: 'السبت',
+    day: "\u0627\u0644\u0633\u0628\u062A",
     slots: [
-      { time: '10:00 صباحًا', grade: 'الصف السادس الابتدائي' },
-      { time: '12:00 ظهرًا', grade: 'تالتة إعدادي' },
-    ],
+      { time: "10:00 \u0635\u0628\u0627\u062D\u064B\u0627", grade: "\u0627\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u062F\u0633 \u0627\u0644\u0627\u0628\u062A\u062F\u0627\u0626\u064A" },
+      { time: "12:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u062A\u0627\u0644\u062A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" }
+    ]
   },
   {
-    day: 'الأحد',
+    day: "\u0627\u0644\u0623\u062D\u062F",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'الصف السادس الابتدائي' },
-    ],
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u0627\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u062F\u0633 \u0627\u0644\u0627\u0628\u062A\u062F\u0627\u0626\u064A" }
+    ]
   },
   {
-    day: 'الإثنين',
+    day: "\u0627\u0644\u0625\u062B\u0646\u064A\u0646",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'تالتة إعدادي' },
-    ],
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u062A\u0627\u0644\u062A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" }
+    ]
   },
   {
-    day: 'الثلاثاء',
+    day: "\u0627\u0644\u062B\u0644\u0627\u062B\u0627\u0621",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'الصف السادس الابتدائي' },
-      { time: '3:30 عصرًا', grade: 'تالتة إعدادي' },
-    ],
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u0627\u0644\u0635\u0641 \u0627\u0644\u0633\u0627\u062F\u0633 \u0627\u0644\u0627\u0628\u062A\u062F\u0627\u0626\u064A" },
+      { time: "3:30 \u0639\u0635\u0631\u064B\u0627", grade: "\u062A\u0627\u0644\u062A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" }
+    ]
   },
   {
-    day: 'الأربعاء',
+    day: "\u0627\u0644\u0623\u0631\u0628\u0639\u0627\u0621",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'أولى إعدادي' },
-      { time: '4:00 عصرًا', grade: 'تانية إعدادي' },
-    ],
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u0623\u0648\u0644\u0649 \u0625\u0639\u062F\u0627\u062F\u064A" },
+      { time: "4:00 \u0639\u0635\u0631\u064B\u0627", grade: "\u062A\u0627\u0646\u064A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" }
+    ]
   },
   {
-    day: 'الخميس',
+    day: "\u0627\u0644\u062E\u0645\u064A\u0633",
     slots: [
-      { time: '2:00 ظهرًا', grade: 'تانية إعدادي' },
-      { time: '4:00 عصرًا', grade: 'أولى إعدادي' },
-      { time: '5:30 مساءً', grade: 'أولى ثانوي' },
-    ],
-  },
-]
-
+      { time: "2:00 \u0638\u0647\u0631\u064B\u0627", grade: "\u062A\u0627\u0646\u064A\u0629 \u0625\u0639\u062F\u0627\u062F\u064A" },
+      { time: "4:00 \u0639\u0635\u0631\u064B\u0627", grade: "\u0623\u0648\u0644\u0649 \u0625\u0639\u062F\u0627\u062F\u064A" },
+      { time: "5:30 \u0645\u0633\u0627\u0621\u064B", grade: "\u0623\u0648\u0644\u0649 \u062B\u0627\u0646\u0648\u064A" }
+    ]
+  }
+];
 export default function SchedulePage() {
-  const { siteConfig, setSiteConfig, configLoaded } = useAppStore()
-  const [loading, setLoading] = useState(true)
-  /* (10-b) الاتجاه بيتبع اللغة — الإنجليزي افتراضي LTR والعربي RTL */
-  var lang = useLangStore(function (s) { return s.lang })
-  var T = useT()
-  var pageDir = lang === 'en' ? 'ltr' : 'rtl'
-
+  const { siteConfig, setSiteConfig, configLoaded } = useAppStore();
+  const [loading, setLoading] = useState(true);
+  var lang = useLangStore(function(s) {
+    return s.lang;
+  });
+  var T = useT();
+  var pageDir = lang === "en" ? "ltr" : "rtl";
   useEffect(() => {
     if (!configLoaded) {
-      fetch('/api/config')
-        .then((r) => r.json())
-        .then((data) => {
-          setSiteConfig(data)
-          useAppStore.getState().setConfigLoaded(true)
-        })
-        .catch(() => {})
-        .finally(() => setLoading(false))
+      fetch("/api/config").then((r) => r.json()).then((data) => {
+        setSiteConfig(data);
+        useAppStore.getState().setConfigLoaded(true);
+      }).catch(() => {
+      }).finally(() => setLoading(false));
     } else {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [configLoaded, setSiteConfig])
-
-  // Parse schedule from siteConfig.schedule_data (JSON string) or use default
-  // (و71) العناوين حسب لغة الزائر — الأدمن يكتب عربي/إنجليزي
-  let schedule: DaySchedule[] = DEFAULT_SCHEDULE
-  let scheduleTitle = pickConfig(siteConfig, 'schedule_title', lang, 'مواعيد السنتر', 'Center Schedule')
-  let scheduleSubtitle = pickConfig(siteConfig, 'schedule_subtitle', lang, 'جدول مواعيد الحصص الأسبوعية لكل الصفوف الدراسية — اختر اليوم المناسب لك وتابع موعد حصتك', 'Weekly class schedule for all grades — pick the day that suits you and catch your class on time')
-  let scheduleBadge = pickConfig(siteConfig, 'schedule_badge', lang, 'جدول الحصص الأسبوعي', 'Weekly Class Schedule')
-  let scheduleFooterNote = 'جميع المواعيد بتوقيت القاهرة. لو عندك أي استفسار عن موعد حصتك تواصل معنا عبر واتساب.'
-  let brandName = 'Zicola In Math'
-
+  }, [configLoaded, setSiteConfig]);
+  let schedule = DEFAULT_SCHEDULE;
+  let scheduleTitle = pickConfig(siteConfig, "schedule_title", lang, "\u0645\u0648\u0627\u0639\u064A\u062F \u0627\u0644\u0633\u0646\u062A\u0631", "Center Schedule");
+  let scheduleSubtitle = pickConfig(siteConfig, "schedule_subtitle", lang, "\u062C\u062F\u0648\u0644 \u0645\u0648\u0627\u0639\u064A\u062F \u0627\u0644\u062D\u0635\u0635 \u0627\u0644\u0623\u0633\u0628\u0648\u0639\u064A\u0629 \u0644\u0643\u0644 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u062F\u0631\u0627\u0633\u064A\u0629 \u2014 \u0627\u062E\u062A\u0631 \u0627\u0644\u064A\u0648\u0645 \u0627\u0644\u0645\u0646\u0627\u0633\u0628 \u0644\u0643 \u0648\u062A\u0627\u0628\u0639 \u0645\u0648\u0639\u062F \u062D\u0635\u062A\u0643", "Weekly class schedule for all grades \u2014 pick the day that suits you and catch your class on time");
+  let scheduleBadge = pickConfig(siteConfig, "schedule_badge", lang, "\u062C\u062F\u0648\u0644 \u0627\u0644\u062D\u0635\u0635 \u0627\u0644\u0623\u0633\u0628\u0648\u0639\u064A", "Weekly Class Schedule");
+  let scheduleFooterNote = "\u062C\u0645\u064A\u0639 \u0627\u0644\u0645\u0648\u0627\u0639\u064A\u062F \u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0642\u0627\u0647\u0631\u0629. \u0644\u0648 \u0639\u0646\u062F\u0643 \u0623\u064A \u0627\u0633\u062A\u0641\u0633\u0627\u0631 \u0639\u0646 \u0645\u0648\u0639\u062F \u062D\u0635\u062A\u0643 \u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0646\u0627 \u0639\u0628\u0631 \u0648\u0627\u062A\u0633\u0627\u0628.";
+  let brandName = "Zicola In Math";
   try {
     if (siteConfig.schedule_data) {
-      const parsed = JSON.parse(siteConfig.schedule_data)
+      const parsed = JSON.parse(siteConfig.schedule_data);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        schedule = parsed
+        schedule = parsed;
       }
     }
-    if (siteConfig.schedule_title) scheduleTitle = siteConfig.schedule_title
-    if (siteConfig.schedule_subtitle) scheduleSubtitle = siteConfig.schedule_subtitle
-    if (siteConfig.schedule_badge) scheduleBadge = siteConfig.schedule_badge
-    /* (و71) الإنجليزي: لو الأدمن كاتب النسخ الإنجليزية نستخدمها */
-    if (lang === 'en') {
-      if (siteConfig.schedule_title_en) scheduleTitle = siteConfig.schedule_title_en
-      if (siteConfig.schedule_subtitle_en) scheduleSubtitle = siteConfig.schedule_subtitle_en
-      if (siteConfig.schedule_badge_en) scheduleBadge = siteConfig.schedule_badge_en
+    if (siteConfig.schedule_title) scheduleTitle = siteConfig.schedule_title;
+    if (siteConfig.schedule_subtitle) scheduleSubtitle = siteConfig.schedule_subtitle;
+    if (siteConfig.schedule_badge) scheduleBadge = siteConfig.schedule_badge;
+    if (lang === "en") {
+      if (siteConfig.schedule_title_en) scheduleTitle = siteConfig.schedule_title_en;
+      if (siteConfig.schedule_subtitle_en) scheduleSubtitle = siteConfig.schedule_subtitle_en;
+      if (siteConfig.schedule_badge_en) scheduleBadge = siteConfig.schedule_badge_en;
     }
-    if (siteConfig.schedule_footer_note) scheduleFooterNote = siteConfig.schedule_footer_note
-    if (siteConfig.schedule_brand) brandName = siteConfig.schedule_brand
+    if (siteConfig.schedule_footer_note) scheduleFooterNote = siteConfig.schedule_footer_note;
+    if (siteConfig.schedule_brand) brandName = siteConfig.schedule_brand;
   } catch (e) {
-    // keep defaults
   }
-
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background" dir={pageDir}>
-        {/* (2026-و95) لودر رموز الرياضيات الموحد */}
+    return <div className="min-h-screen flex items-center justify-center bg-background" dir={pageDir}>
+        {
+      /* (2026-و95) لودر رموز الرياضيات الموحد */
+    }
         <PlatformLoader variant="inline" />
-      </div>
-    )
+      </div>;
   }
-
-  return (
-    <div className="min-h-screen bg-background" dir={pageDir}>
-      {/* Header */}
+  return <div className="min-h-screen bg-background" dir={pageDir}>
+      {
+    /* Header */
+  }
       <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-10">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -138,12 +121,14 @@ export default function SchedulePage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {/* (و64) الإضاءة الليلية/النهارية + تبديل اللغة — في كل المنصة */}
+            {
+    /* (و64) الإضاءة الليلية/النهارية + تبديل اللغة — في كل المنصة */
+  }
             <PlatformToggles />
             <Link href="/">
               <Button variant="outline" size="sm" className="min-h-[44px]">
                 <ArrowRight className="h-4 w-4 ml-1" />
-                {T('العودة للرئيسية', 'Back to Home')}
+                {T("\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0631\u0626\u064A\u0633\u064A\u0629", "Back to Home")}
               </Button>
             </Link>
           </div>
@@ -151,7 +136,9 @@ export default function SchedulePage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-12">
-        {/* Title */}
+        {
+    /* Title */
+  }
         <div className="text-center mb-10">
           <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary mb-4">
             <CalendarClock className="h-3.5 w-3.5" />
@@ -165,12 +152,16 @@ export default function SchedulePage() {
           </p>
         </div>
 
-        {/* Schedule Grid — (10-b) كروت خفيفة بحواف ناعمة بطلب صاحب المنصة:
-            rounded-xl + حد رفيع border-border + خلفية هادية (bg-card + هيدر
-            bg-muted/30) + padding مريح — من غير جريدينت ولا ظلال تقيلة */}
+        {
+    /* Schedule Grid — (10-b) كروت خفيفة بحواف ناعمة بطلب صاحب المنصة:
+       rounded-xl + حد رفيع border-border + خلفية هادية (bg-card + هيدر
+       bg-muted/30) + padding مريح — من غير جريدينت ولا ظلال تقيلة */
+  }
         <ScheduleDayGrid days={schedule} lang={lang} />
 
-        {/* Footer note */}
+        {
+    /* Footer note */
+  }
         <div className="mt-10 text-center">
           <div className="inline-flex items-center gap-2 rounded-xl bg-muted/50 border border-border/40 px-5 py-3 max-w-2xl">
             <BookOpen className="h-4 w-4 text-primary shrink-0" />
@@ -180,20 +171,21 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        {/* ===== (ص8) زرار «Private Classes» — طلب المستر الحرفي:
-            «برايفت كلاسز كلمه كده تبقى تحت على الشمال اللي يدوس عليها
-            تدخله على البرايفت... زي كلمه ادم حواش دي كلمه اللي يدوس
-            عليها تبقى تعتبر زي لينك» — كلمة لينك بسيطة تحت على الشمال
-            (زي توقيع المطور في الفوتر بالظبط) بتفتح صفحة حصص البرايفت ===== */}
+        {
+    /* ===== (ص8) زرار «Private Classes» — طلب المستر الحرفي:
+       «برايفت كلاسز كلمه كده تبقى تحت على الشمال اللي يدوس عليها
+       تدخله على البرايفت... زي كلمه ادم حواش دي كلمه اللي يدوس
+       عليها تبقى تعتبر زي لينك» — كلمة لينك بسيطة تحت على الشمال
+       (زي توقيع المطور في الفوتر بالظبط) بتفتح صفحة حصص البرايفت ===== */
+  }
         <div className="mt-12 flex items-center justify-start" dir="ltr">
           <Link
-            href="/schedule/private"
-            className="text-sm font-semibold text-muted-foreground hover:text-primary hover:underline underline-offset-4 transition-colors"
-          >
+    href="/schedule/private"
+    className="text-sm font-semibold text-muted-foreground hover:text-primary hover:underline underline-offset-4 transition-colors"
+  >
             Private Classes
           </Link>
         </div>
       </main>
-    </div>
-  )
+    </div>;
 }
