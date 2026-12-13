@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { GATE_HEADER, GATE_TOKEN } from "@/lib/gate";
 var HSTS = "max-age=31536000";
 var CSP_UPGRADE = "upgrade-insecure-requests";
 var ADMIN_COOKIE = "mg_admin_sess";
@@ -12,10 +13,35 @@ function hasAdmin(request) {
 function forbidden() {
   return NextResponse.json({ error: "forbidden" }, { status: 403 });
 }
+/* بوابة العملاء: أي نداء API من الكونسول (fetch/XHR يدوي من غير هيدر
+   X-App-Gate) بيرجّع forbidden فورًا — طلب المستر الحرفي: كل حاجة
+   في أدوات المطوّر تبقى Forbidden وما تجيبش أي معلومات.
+   تحميلات الصور/الفيديو/الـ iframe (Sec-Fetch-Dest مش empty) وما يطلع
+   من السيرفر نفسه بتعدي عادي — فالمنصة بتشتغل والكونسول بس اللي بيتقفل.
+   مسارات الحارس والـ push مستثناة (بتتنادى من سياق مش بيشيل هيدرز). */
+function gateOk(request) {
+  try {
+    if (request.headers.get(GATE_HEADER) === GATE_TOKEN) return true;
+  } catch (e) {}
+  try {
+    var dest = String(request.headers.get("sec-fetch-dest") || "").toLowerCase();
+    if (!dest) return true;
+    if (dest !== "empty") return true;
+  } catch (e2) {
+    return true;
+  }
+  return false;
+}
 export function proxy(request) {
   var proto = String(request.headers.get("x-forwarded-proto") || "");
   var p = String(request.nextUrl.pathname || "");
   var m = String(request.method || "GET");
+  var gateFree = p.indexOf("/api/security/") === 0 || p.indexOf("/api/push/") === 0;
+  if (!gateFree && p.indexOf("/api/") === 0 && !gateOk(request)) {
+    var fb = forbidden();
+    fb.headers.set("Cache-Control", "no-store");
+    return fb;
+  }
   var admin = hasAdmin(request);
   if (!admin) {
     if (p === "/api/users" || p.indexOf("/api/users/") === 0) return forbidden();
