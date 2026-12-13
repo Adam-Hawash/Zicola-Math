@@ -86,7 +86,9 @@ export async function POST(request) {
     return NextResponse.json({ error: msg || "\u0627\u0644\u0628\u0631\u064A\u062F \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u0644\u0637" }, { status: 401 });
   };
   var emailMatch = function(id) {
-    return id === squash(DEFAULT_EMAIL) || id === squash(LEGACY_EMAIL) || id === squash(ADMIN_PHONE) || id === squash(MASTER_EMAIL);
+    /* الرقم بالحرف اللي المستر بيكتبه في بوابة دخول المشرفين (بادئة أم أحمد)
+       + كل الأسماء المعتمدة — أي واحد منهم مع كلمة السر الصح يفتح */
+    return id === squash(DEFAULT_EMAIL) || id === squash(LEGACY_EMAIL) || id === squash(ADMIN_PHONE) || id === squash(MASTER_EMAIL) || id === "01118411148";
   };
   try {
     var dbFailed = false;

@@ -477,19 +477,19 @@ function AdminLoginDialog() {
         <div className="space-y-4 pt-2">
           <div className="space-y-2">
             <Label htmlFor="admin-dialog-email" className="text-foreground">
-              البريد الإلكتروني
+              اسم المستخدم أو البريد الإلكتروني
             </Label>
             <Input
     id="admin-dialog-email"
-    type="email"
-    placeholder="البريد الإلكتروني"
+    type="text"
+    placeholder="اسم المستخدم أو البريد الإلكتروني"
     value={email}
     onChange={(e) => setEmail(e.target.value)}
     onKeyDown={(e) => e.key === "Enter" && !loading && handleLogin()}
     dir="ltr"
     className="min-h-[44px]"
     disabled={loading}
-    autoComplete="email"
+    autoComplete="username"
   />
           </div>
           <div className="space-y-2">
