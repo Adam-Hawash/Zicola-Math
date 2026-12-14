@@ -9,9 +9,14 @@ function looksHashed(s) {
 function squash(v) {
   return String(v || "").replace(/\s+/g, "").toLowerCase();
 }
-var DEFAULT_EMAIL = "zicolainmath26";
-var DEFAULT_PASSWORD = Buffer.from("emljb2xhMjAyNiM=", "base64").toString("utf8");
+/* (وN16) مفيش أي بيانات أدمن في الكود — الحساب بيتعمل من البيئة بس عند أول دخول */
 var DEFAULT_NAME = "Zicola In Math";
+function envAdminEmail() {
+  return String(process.env.ADMIN_EMAIL || "").trim();
+}
+function envAdminPassword() {
+  return String(process.env.ADMIN_PASSWORD || "");
+}
 export async function GET() {
   try {
     var adminGet = await verifyAdminRequest();
@@ -20,8 +25,17 @@ export async function GET() {
     }
     var admin = await db.admin.findFirst();
     if (!admin) {
+      /* (وN16) أول تشغيل: من البيئة بس — من غير ADMIN_EMAIL/ADMIN_PASSWORD مفيش حساب */
+      var eEmail = envAdminEmail();
+      var ePassword = envAdminPassword();
+      if (!eEmail || ePassword.length < 4) {
+        return NextResponse.json(
+          { error: "إعداد الأدمن ناقص — ضيف ADMIN_EMAIL و ADMIN_PASSWORD في متغيرات البيئة للمنصة ثم انشر من جديد" },
+          { status: 503 }
+        );
+      }
       admin = await db.admin.create({
-        data: { email: DEFAULT_EMAIL, password: bcrypt.hashSync(squash(DEFAULT_PASSWORD), 10), name: DEFAULT_NAME }
+        data: { email: eEmail, password: bcrypt.hashSync(squash(ePassword), 10), name: DEFAULT_NAME }
       });
     }
     var safe = { id: admin.id, email: admin.email, name: admin.name, createdAt: admin.createdAt, updatedAt: admin.updatedAt };
