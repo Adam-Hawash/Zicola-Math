@@ -8,16 +8,24 @@ function looksHashed(s) {
   return /^\$2[aby]\$/.test(String(s || "")) || /^\$argon2/.test(String(s || ""));
 }
 export var maxDuration = 10;
-var DEFAULT_EMAIL = "zicolainmath26";
-var LEGACY_EMAIL = "zicolainmath26@gmail.com";
-var DEFAULT_PASSWORD = Buffer.from("emljb2xhMjAyNiM=", "base64").toString("utf8");
-/* التحصين v3: رقم تليفون الأدمن بقى قابل للتغيير من الاستضافة —
-   ADMIN_PHONE في فيرقل بيقبله كمعرّف دخول إضافي — ومن غيره الأرقام
-   الأصلية كلها شغالة زي ما هي */
-var ADMIN_PHONE = String(process.env.ADMIN_PHONE || "").trim() || "44444444444";
+/* (وN16) بيانات الأدمن من البيئة بس بالحرف بطلب المستر:
+   مفيش أي كلمة سر أو base64 في الكود العام — كل الأسرار في متغيرات البيئة.
+   - ADMIN_EMAIL + ADMIN_PASSWORD: لإنشاء الحساب أول مرة ولتدوير كلمة السر فورًا
+   - ADMIN_PHONE: معرّف دخول إضافي للبوابة وخانة الدخول
+   - حساب موجود في القاعدة؟ بيدخل بكلمة سره المتشفرة bcrypt زي ما هو
+   - الأسماء القديمة (الهويات) بتفضل مقبولة كأسماء دخول بس — الكلمة هي اللي بتحدد
+     ومقارنتها دايمًا bcrypt ضد الحساب المحفوظ */
 var ADMIN_NAME = "Zicola In Math";
-var MASTER_EMAIL = "ahmed01118411148";
-var MASTER_PASSWORD = String(process.env.ADMIN_PASSWORD || Buffer.from("Wmljb2xhaW5tYXRoMjAyNg==", "base64").toString("utf8"));
+var LEGACY_IDS = ["zicolainmath26", "zicolainmath26@gmail.com", "ahmed01118411148", "01118411148"];
+function envAdminEmail() {
+  return String(process.env.ADMIN_EMAIL || "").trim();
+}
+function envAdminPassword() {
+  return String(process.env.ADMIN_PASSWORD || "");
+}
+function envAdminPhone() {
+  return String(process.env.ADMIN_PHONE || "").trim();
+}
 var failLog = {};
 var FAIL_WINDOW = 10 * 60 * 1e3;
 var FAIL_MAX = 6;
@@ -88,10 +96,20 @@ export async function POST(request) {
     }
     return NextResponse.json({ error: msg || "\u0627\u0644\u0628\u0631\u064A\u062F \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u0644\u0637" }, { status: 401 });
   };
-  var emailMatch = function(id) {
-    /* الرقم بالحرف اللي المستر بيكتبه في بوابة دخول المشرفين (بادئة أم أحمد)
-       + كل الأسماء المعتمدة — أي واحد منهم مع كلمة السر الصح يفتح */
-    return id === squash(DEFAULT_EMAIL) || id === squash(LEGACY_EMAIL) || id === squash(ADMIN_PHONE) || id === squash(MASTER_EMAIL) || id === "01118411148";
+  var emailMatch = function(id, adminRow) {
+    /* (وN16) الهويات المقبولة: إيميل الحساب المحفوظ + ADMIN_EMAIL + ADMIN_PHONE من البيئة
+       + الأسماء القديمة زي ما هي — لكن الكلمة هي اللي بتحدد (bcrypt ضد الحساب المحفوظ) */
+    if (!adminRow) {
+      var eE = squash(envAdminEmail());
+      var eP = squash(envAdminPhone());
+      return !!eE && id === eE || !!eP && id === eP;
+    }
+    var ok = id === squash(String(adminRow.email || "")) || LEGACY_IDS.indexOf(id) !== -1;
+    var envE = squash(envAdminEmail());
+    var envP = squash(envAdminPhone());
+    if (envE && id === envE) ok = true;
+    if (envP && id === envP) ok = true;
+    return ok;
   };
   try {
     var dbFailed = false;
@@ -103,19 +121,28 @@ export async function POST(request) {
       admin = null;
     }
     if (!admin) {
-      if (dbFailed && !(emailMatch(cleanEmail) && (cleanPassword === squash(DEFAULT_PASSWORD) || cleanPassword === squash(MASTER_PASSWORD)))) {
+      /* (وN16) أول تشغيل: الحساب بيتعمل من البيئة بس — من غير ADMIN_EMAIL/ADMIN_PASSWORD مفيش دخول (fail-closed) */
+      var eEmail = envAdminEmail();
+      var ePassword = envAdminPassword();
+      if (!eEmail || ePassword.length < 4) {
+        return NextResponse.json(
+          { error: "\u0625\u0639\u062F\u0627\u062F \u0627\u0644\u0623\u062F\u0645\u0646 \u0646\u0627\u0642\u0635 \u2014 \u0636\u064A\u0641 ADMIN_EMAIL \u0648 ADMIN_PASSWORD \u0641\u064A \u0645\u062A\u063A\u064A\u0631\u0627\u062A \u0627\u0644\u0628\u064A\u0626\u0629 \u0644\u0644\u0645\u0646\u0635\u0629 \u062B\u0645 \u0627\u0646\u0634\u0631 \u0645\u0646 \u062C\u062F\u064A\u062F" },
+          { status: 503 }
+        );
+      }
+      if (dbFailed) {
         return NextResponse.json(
           { error: "\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0627 \u0631\u062F\u0651\u062A\u0634 \u062F\u0644\u0648\u0642\u062A\u064A \u2014 \u0627\u0633\u062A\u0646\u0649 \u062B\u0648\u0627\u0646\u064A \u0648\u062D\u0627\u0648\u0644 \u062A\u0627\u0646\u064A" },
           { status: 503 }
         );
       }
-      if (!emailMatch(cleanEmail) || cleanPassword !== squash(DEFAULT_PASSWORD) && cleanPassword !== squash(MASTER_PASSWORD)) {
+      if (!emailMatch(cleanEmail, null) || cleanPassword !== squash(ePassword)) {
         return deny();
       }
       try {
         admin = await safeWrite(function() {
           return db.admin.create({
-            data: { email: DEFAULT_EMAIL, password: bcrypt.hashSync(squash(DEFAULT_PASSWORD), 10), name: ADMIN_NAME }
+            data: { email: eEmail, password: bcrypt.hashSync(squash(ePassword), 10), name: ADMIN_NAME }
           });
         });
       } catch (createErr) {
@@ -128,7 +155,7 @@ export async function POST(request) {
           try {
             admin = await safeWrite(function() {
               return db.admin.create({
-                data: { email: DEFAULT_EMAIL, password: bcrypt.hashSync(squash(DEFAULT_PASSWORD), 10), name: ADMIN_NAME }
+                data: { email: eEmail, password: bcrypt.hashSync(squash(ePassword), 10), name: ADMIN_NAME }
               });
             });
           } catch (finalErr) {
@@ -141,8 +168,7 @@ export async function POST(request) {
         }
       }
     } else {
-      var storedOk = cleanEmail === squash(admin.email);
-      var masterPwOk = cleanPassword === squash(MASTER_PASSWORD);
+      var idOk = emailMatch(cleanEmail, admin);
       var storedPw = String(admin.password || "");
       var pwOk = false;
       try {
@@ -151,32 +177,20 @@ export async function POST(request) {
         pwOk = false;
       }
       if (!pwOk && !looksHashed(storedPw)) pwOk = cleanPassword === squash(storedPw);
-      if (!storedOk && !emailMatch(cleanEmail) || !pwOk && !masterPwOk) {
+      /* (وN16) تدوير فوري: ADMIN_PASSWORD في البيئة بيتقبل لو الحساب لسه على كلمة قديمة —
+         وبعد نجاح الدخول التجزئة بتتحدّث لbcrypt فورًا */
+      var envPw = envAdminPassword();
+      var envPwOk = envPw.length >= 4 && cleanPassword === squash(envPw);
+      if (!idOk || (!pwOk && !envPwOk)) {
         return deny();
-      }
-      if (cleanEmail === squash(MASTER_EMAIL) && masterPwOk && (squash(admin.email) !== squash(MASTER_EMAIL) || squash(admin.password) !== squash(MASTER_PASSWORD))) {
-        try {
-          await safeWrite(function() {
-            return db.admin.update({ where: { id: admin.id }, data: { email: MASTER_EMAIL, password: bcrypt.hashSync(squash(MASTER_PASSWORD), 10) } });
-          });
-          admin.email = MASTER_EMAIL;
-          admin.password = bcrypt.hashSync(squash(MASTER_PASSWORD), 10);
-        } catch (eSync) {
-        }
-      }
-      if (String(admin.email || "").toLowerCase() === LEGACY_EMAIL) {
-        try {
-          await safeWrite(function() {
-            return db.admin.update({ where: { id: admin.id }, data: { email: DEFAULT_EMAIL } });
-          });
-          admin.email = DEFAULT_EMAIL;
-        } catch (e) {
-        }
       }
     }
     var adminWithoutPassword = { id: admin.id, email: admin.email, name: admin.name, createdAt: admin.createdAt, updatedAt: admin.updatedAt };
     try {
-      if (!looksHashed(String(admin.password || ""))) {
+      /* (وN16) ترقية/تدوير التجزئة: أي دخول ناجح بكلمة ما زالت غير متشفرة في القاعدة
+         أو تم عبر كلمة البيئة الجديدة — بيتحدّث لـ bcrypt فورًا عشان الدخول الجاي يشتغل منه */
+      var storedNow = String(admin.password || "");
+      if (!looksHashed(storedNow) || (!pwOk && envPwOk)) {
         await safeWrite(function() {
           return db.$executeRawUnsafe(
             "UPDATE Admin SET password = ?, updatedAt = CURRENT_TIMESTAMP WHERE id = ?",
@@ -184,6 +198,7 @@ export async function POST(request) {
             String(admin.id)
           );
         });
+        admin.password = bcrypt.hashSync(cleanPassword, 10);
       }
     } catch (eH) {
     }

@@ -5,9 +5,14 @@ export async function POST(request) {
     const body = await request.json();
     const { studentName, studentPhone, studentGrade, parentName, parentPhone } = body;
     const resendApiKey = process.env.RESEND_API_KEY;
-    const adminEmail = process.env.ADMIN_EMAIL || "adam7awash@gmail.com";
+    /* (وN16) بريد الأدمن من البيئة بس — مفيش قيمة حقيقية في الكود */
+    const adminEmail = String(process.env.ADMIN_EMAIL || "").trim();
+    if (!adminEmail) {
+      console.log("ADMIN_EMAIL not set — skipping admin notification email");
+      return NextResponse.json({ message: "Skipped (no admin email configured)" });
+    }
     if (!resendApiKey) {
-      console.log("RESEND_API_KEY not set \u2014 skipping admin notification email");
+      console.log("RESEND_API_KEY not set — skipping admin notification email");
       return NextResponse.json({ message: "Skipped (no API key)" });
     }
     const resend = new Resend(resendApiKey);
