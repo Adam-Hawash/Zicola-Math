@@ -1,6 +1,8 @@
 // @ts-nocheck
 import { NextResponse } from "next/server";
 import { db, safeWrite } from "@/lib/db";
+import { verifyAdminRequest } from "@/lib/admin-session";
+import { rateLimitRequest, clientIp } from "@/lib/rate-limit";
 import { getSiteConfigRaw, invalidateSiteConfigCache } from "@/lib/site-config";
 var DEFAULTS = {
   // === Navbar ===
@@ -190,10 +192,16 @@ var DEFAULTS = {
   // '0' = الوضع القديم: الطالب بيتسجل pending وبيستنى موافقة الأدمن
   student_auto_approve: "1"
 };
+var SECRET_KEY_PATTERN_CFG = /apikey|secret|token|password|webhook|private|bearer|credential|vapidprivate/i;
 export async function GET(request) {
   try {
     var configs = await getSiteConfigRaw();
     var map = Object.assign({}, DEFAULTS, configs);
+    /* التحصين v2: مفاتيح الأسرار (سر جلسة الأدمن، مفاتيح API...) عمرها ما تخرج
+       في response عام — كان ممكن يفتح باب تزوير جلسة الأدمن */
+    for (var sk in map) {
+      if (SECRET_KEY_PATTERN_CFG.test(String(sk || ""))) map[sk] = "";
+    }
     var res = NextResponse.json(map);
     var isFresh = false;
     try {
@@ -211,8 +219,33 @@ export async function GET(request) {
 }
 export async function PUT(request) {
   try {
+    /* التحصين v2: تعديل إعدادات المنصة للأدمن بس + 10 طلبات كتابة/دقيقة */
+    var cfgAdmin = await verifyAdminRequest();
+    if (!cfgAdmin) {
+      return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+    }
+    var cfgBlocked = rateLimitRequest(request, {
+      key: "config-put:ip:" + clientIp(request),
+      limit: 10,
+      message: "طلبات كتابة كتيرة أوي — استنى دقيقة"
+    });
+    if (cfgBlocked) return cfgBlocked;
     var body = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
+    }
     var keys = Object.keys(body);
+    if (keys.length > 80) {
+      return NextResponse.json({ error: "طلب كبير أوي" }, { status: 400 });
+    }
+    for (var ki = 0; ki < keys.length; ki++) {
+      if (String(keys[ki]).length > 120) {
+        return NextResponse.json({ error: "مفتاح غير صالح" }, { status: 400 });
+      }
+      if (String(body[keys[ki]]).length > 400000) {
+        return NextResponse.json({ error: "قيمة كبيرة أوي" }, { status: 400 });
+      }
+    }
     var BATCH = 8;
     for (var start = 0; start < keys.length; start += BATCH) {
       var batch = keys.slice(start, start + BATCH);

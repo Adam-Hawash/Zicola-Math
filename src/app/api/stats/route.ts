@@ -1,8 +1,21 @@
 // @ts-nocheck
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-export async function GET() {
+import { verifyAdminRequest } from "@/lib/admin-session";
+import { rateLimitRequest, clientIp } from "@/lib/rate-limit";
+export async function GET(request) {
   try {
+    /* التحصين v2: الإحصائيات للأدمن بس — أي حد تاني 401 من غير أي داتا */
+    var statsAdmin = await verifyAdminRequest();
+    if (!statsAdmin) {
+      return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+    }
+    var statsBlocked = rateLimitRequest(request, {
+      key: "stats:ip:" + clientIp(request),
+      limit: 30,
+      message: "طلبات كتيرة أوي — استنى دقيقة"
+    });
+    if (statsBlocked) return statsBlocked;
     try {
       var rows = await db.$queryRawUnsafe(`
         SELECT

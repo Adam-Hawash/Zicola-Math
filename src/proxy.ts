@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { GATE_HEADER, GATE_TOKEN } from "@/lib/gate";
-var HSTS = "max-age=31536000";
+var HSTS = "max-age=63072000; includeSubDomains";
 var CSP_UPGRADE = "upgrade-insecure-requests";
 var ADMIN_COOKIE = "mg_admin_sess";
 function hasAdmin(request) {
@@ -10,8 +10,20 @@ function hasAdmin(request) {
     return false;
   }
 }
+/* التحصين v2: نفس هيدرات الأمان على أي رد من الـ proxy
+   — من غير استثناء، حتى الردود 403 نفسها */
+function secure(res) {
+  res.headers.set("Cache-Control", "no-store");
+  /* HSTS — المتصفح بعد أول زيارة بيفضل HTTPS إجباري سنتين */
+  res.headers.set("Strict-Transport-Security", HSTS);
+  res.headers.set("X-Content-Type-Options", "nosniff");
+  res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.headers.set("X-Frame-Options", "SAMEORIGIN");
+  res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  return res;
+}
 function forbidden() {
-  return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  return secure(NextResponse.json({ error: "forbidden" }, { status: 403 }));
 }
 /* بوابة العملاء: أي نداء API من الكونسول (fetch/XHR يدوي من غير هيدر
    X-App-Gate) بيرجّع forbidden فورًا — طلب المستر الحرفي: كل حاجة
@@ -55,11 +67,7 @@ export function proxy(request) {
     if ((p === "/api/config" || p.indexOf("/api/site-config") === 0) && m !== "GET" && m !== "HEAD") return forbidden();
   }
   if (p === "/api" || p.indexOf("/api/") === 0) {
-    var apiRes = NextResponse.next();
-    apiRes.headers.set("Cache-Control", "no-store");
-    apiRes.headers.set("X-Content-Type-Options", "nosniff");
-    apiRes.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    return apiRes;
+    return secure(NextResponse.next());
   }
   if (p.indexOf("/_next/") === 0 || p === "/favicon.ico" || p === "/sw.js" || p === "/manifest.json" || p.indexOf("/images/") === 0 || p.indexOf("/files/") === 0 || p.indexOf("/icons/") === 0) {
     return NextResponse.next();
@@ -72,7 +80,7 @@ export function proxy(request) {
     return redirect;
   }
   var response = NextResponse.next();
-  response.headers.set("Strict-Transport-Security", HSTS);
+  secure(response);
   response.headers.set("Content-Security-Policy", CSP_UPGRADE);
   return response;
 }

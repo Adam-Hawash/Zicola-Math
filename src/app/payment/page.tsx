@@ -53,7 +53,7 @@ function PaymentContent() {
   }, [student]);
   const fetchMyPayments = async (sId) => {
     try {
-      const res = await fetch(`/api/payments?studentId=${sId}`);
+      const res = await fetch(`/api/payments?studentId=${sId}&phone=${encodeURIComponent(student?.phone || "")}`);
       if (res.ok) {
         const data = await res.json();
         setMyPayments(data);
