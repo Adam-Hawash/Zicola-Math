@@ -11,7 +11,10 @@ export var maxDuration = 10;
 var DEFAULT_EMAIL = "zicolainmath26";
 var LEGACY_EMAIL = "zicolainmath26@gmail.com";
 var DEFAULT_PASSWORD = Buffer.from("emljb2xhMjAyNiM=", "base64").toString("utf8");
-var ADMIN_PHONE = "44444444444";
+/* التحصين v3: رقم تليفون الأدمن بقى قابل للتغيير من الاستضافة —
+   ADMIN_PHONE في فيرقل بيقبله كمعرّف دخول إضافي — ومن غيره الأرقام
+   الأصلية كلها شغالة زي ما هي */
+var ADMIN_PHONE = String(process.env.ADMIN_PHONE || "").trim() || "44444444444";
 var ADMIN_NAME = "Zicola In Math";
 var MASTER_EMAIL = "ahmed01118411148";
 var MASTER_PASSWORD = String(process.env.ADMIN_PASSWORD || Buffer.from("Wmljb2xhaW5tYXRoMjAyNg==", "base64").toString("utf8"));

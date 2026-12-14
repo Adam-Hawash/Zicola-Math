@@ -7,10 +7,27 @@ import { gradesLookPending, questionsHaveWriting } from "@/lib/regrade-core";
 import { finishPendingForExamResult } from "@/lib/finish-pending";
 import { resolveQuestionsForStudent, splitForDisplay } from "@/lib/exam-models";
 import { gradeFallbackDecisive, quickSmartMatch } from "@/lib/smart-grader";
+import { isOwnedStudent } from "@/lib/ownership";
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const examId = searchParams.get("examId");
   const studentId = searchParams.get("studentId");
+  /* التحصين v3 (الملكية): نتايج الطالب بيانات خاصة — مفيش قراءة بأي
+     studentId من غير هوية مؤكدة (رقم مطابق أو جلسة أدمن) */
+  if (studentId) {
+    var ownedExamRes = false;
+    try {
+      ownedExamRes = await isOwnedStudent(studentId, searchParams.get("phone") || "");
+    } catch (eOwn) {
+      ownedExamRes = false;
+    }
+    if (!ownedExamRes) {
+      return NextResponse.json(
+        { error: "غير مصرح — تأكد إنك بتفتح بياناتك بنفسك" },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+  }
   if (studentId && !examId) {
     try {
       try {

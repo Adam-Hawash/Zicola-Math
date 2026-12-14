@@ -5,6 +5,7 @@ import { verifyAdminRequest } from "@/lib/admin-session";
 import { gradesLookPending, questionsHaveWriting } from "@/lib/regrade-core";
 import { finishPendingForHomeworkResult, verdictNeedsWork } from "@/lib/finish-pending";
 import { normalizeCorrectKey } from "@/lib/correct-key";
+import { isOwnedStudent } from "@/lib/ownership";
 function lookupByOrigIdx(ans, idx) {
   try {
     if (Array.isArray(ans)) return ans[idx];
@@ -37,6 +38,22 @@ export async function GET(request) {
     var url = new URL(request.url);
     var studentId = url.searchParams.get("studentId");
     var homeworkId = url.searchParams.get("homeworkId");
+    /* التحصين v3 (الملكية): نتايج الواجبات بيانات خاصة — أي قراءة
+       بـ studentId لازم هوية مؤكدة (رقم مطابق أو جلسة أدمن) */
+    if (studentId) {
+      var ownedHwRes = false;
+      try {
+        ownedHwRes = await isOwnedStudent(studentId, url.searchParams.get("phone") || "");
+      } catch (eOwn) {
+        ownedHwRes = false;
+      }
+      if (!ownedHwRes) {
+        return NextResponse.json(
+          { error: "غير مصرح — تأكد إنك بتفتح بياناتك بنفسك" },
+          { status: 403, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+    }
     if (homeworkId) {
       try {
         await db.$executeRawUnsafe('CREATE TABLE IF NOT EXISTS HomeworkResult (id TEXT PRIMARY KEY, homeworkId TEXT NOT NULL, studentId TEXT NOT NULL, score REAL DEFAULT 0, maxScore REAL DEFAULT 100, answers TEXT DEFAULT "", submittedAt DATETIME DEFAULT CURRENT_TIMESTAMP)');

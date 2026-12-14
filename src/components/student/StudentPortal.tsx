@@ -55,6 +55,7 @@ import { ExamResultViewer } from "@/components/student/ExamResultViewer";
 import { StudentComplaints } from "@/components/student/StudentComplaints";
 import { BooksTab } from "@/components/student/BooksTab";
 import { takePortalBundle, fetchPortalBundleOnce } from "@/lib/portal-prefetch";
+import { getMyPhone } from "@/lib/my-identity";
 import { useAntiCheat, AntiCheatModal, AntiCheatBadge } from "@/components/student/useAntiCheat";
 import { FractionText } from "@/components/FractionText";
 import BidiText from "@/components/BidiText";
@@ -204,7 +205,7 @@ function StudentPortalInner() {
             return isFinite(t2) && t2 > dsSeen;
           }).length);
         }
-        var rc = await fetch("/api/complaints?studentId=" + encodeURIComponent(studentId), { cache: "no-store" });
+        var rc = await fetch("/api/complaints?studentId=" + encodeURIComponent(studentId) + "&phone=" + encodeURIComponent(getMyPhone()), { cache: "no-store" });
         var jc = await rc.json();
         if (!alive) return;
         var cpList = Array.isArray(jc && jc.complaints) ? jc.complaints : [];
@@ -259,8 +260,8 @@ function StudentPortalInner() {
     setExamResultsLoaded(false);
     (async () => {
       try {
-        const preBundle = takePortalBundle(grade, studentId);
-        const [videosRes, hwRes, examsRes, annRes, resultsRes, actRes, payRes, accessRes, progressRes, hwResultsRes] = await (preBundle || fetchPortalBundleOnce(grade, studentId));
+        const preBundle = takePortalBundle(grade, studentId, currentStudent?.phone || "");
+        const [videosRes, hwRes, examsRes, annRes, resultsRes, actRes, payRes, accessRes, progressRes, hwResultsRes] = await (preBundle || fetchPortalBundleOnce(grade, studentId, currentStudent?.phone || ""));
         if (cancelled) return;
         const videos = videosRes.videos || [];
         const watchedIds = new Set((actRes.activities || []).map((a) => a.details?.replace("Watched: ", "")));
@@ -667,7 +668,7 @@ function VideosTab({ videos, watchedIds, approvedVideoIds, studentId, grade, vid
         }).catch(function() {
           return null;
         }),
-        fetch("/api/video-access?studentId=" + studentId).then(function(r) {
+        fetch("/api/video-access?studentId=" + studentId + "&phone=" + encodeURIComponent(studentPhone || "")).then(function(r) {
           return r.ok ? r.json() : null;
         }).catch(function() {
           return null;
@@ -826,7 +827,7 @@ function VideosTab({ videos, watchedIds, approvedVideoIds, studentId, grade, vid
       toast.error("\u0627\u0644\u0641\u064A\u062F\u064A\u0648 \u062F\u0647 \u0647\u064A\u062A\u0641\u062A\u062D \u0623\u0648\u0644 \u0645\u0627 \u062A\u0634\u0648\u0641 \u0627\u0644\u0641\u064A\u062F\u064A\u0648 \u0627\u0644\u0644\u064A \u0642\u0628\u0644\u0647 \u0643\u0627\u0645\u0644 (100%) \u2014 \u0643\u0645\u0651\u0644 \u0645\u0634\u0627\u0647\u062F\u0629 \u0627\u0644\u0641\u064A\u062F\u064A\u0648 \u0627\u0644\u0644\u064A \u0642\u0628\u0644\u0647 \u0627\u0644\u0623\u0648\u0644", { duration: 6e3 });
       return;
     }
-    fetch("/api/video-ticket?videoId=" + video.id + "&studentId=" + encodeURIComponent(studentId || "")).then(function(r) {
+    fetch("/api/video-ticket?videoId=" + video.id + "&studentId=" + encodeURIComponent(studentId || "") + "&phone=" + encodeURIComponent(getMyPhone())).then(function(r) {
       return r.json().then(function(d) {
         return { status: r.status, ok: r.ok, d };
       });
@@ -1159,7 +1160,7 @@ function VideosTab({ videos, watchedIds, approvedVideoIds, studentId, grade, vid
       var vid = activeLessonVideo.id;
       setActiveLessonVideo(null);
       if (!studentId) return;
-      fetch("/api/video-progress?studentId=" + studentId + "&videoId=" + vid).then(function(r) {
+      fetch("/api/video-progress?studentId=" + studentId + "&videoId=" + vid + "&phone=" + encodeURIComponent(getMyPhone())).then(function(r) {
         return r.json();
       }).then(function(d) {
         var row = (d.progress || [])[0];
@@ -1547,7 +1548,7 @@ function HomeworkTab({ homework, studentId, completedHwIds, onHwSubmitted }) {
         return;
       }
       try {
-        var r = await fetch("/api/homework/result/" + resultId);
+        var r = await fetch("/api/homework/result/" + resultId + "?phone=" + encodeURIComponent(getMyPhone()));
         var d = await r.json();
         if (d && d.ok && d.result && d.result.gradingDone) {
           clearInterval(hwPollTimers.current[hwId]);
@@ -1580,7 +1581,7 @@ function HomeworkTab({ homework, studentId, completedHwIds, onHwSubmitted }) {
     var retryTimer = null;
     setHwResultsLoaded(false);
     var loadOnce = function(isRetry) {
-      fetch("/api/homework-results?studentId=" + studentId).then(function(r) {
+      fetch("/api/homework-results?studentId=" + studentId + "&phone=" + encodeURIComponent(getMyPhone())).then(function(r) {
         return r.json();
       }).then(function(data) {
         if (cancelled) return;
@@ -1619,7 +1620,7 @@ function HomeworkTab({ homework, studentId, completedHwIds, onHwSubmitted }) {
     var resultId = res && res.resultId;
     if (!resultId) return true;
     try {
-      var r = await fetch("/api/homework/result/" + resultId);
+      var r = await fetch("/api/homework/result/" + resultId + "?phone=" + encodeURIComponent(getMyPhone()));
       var d = await r.json();
       if (d && d.ok && d.result) {
         if (d.result.writingAnswers && d.result.writingAnswers.length > 0) {
@@ -2406,7 +2407,7 @@ function HomeworkTab({ homework, studentId, completedHwIds, onHwSubmitted }) {
         var checkData = null;
         for (var hwAttempt = 0; hwAttempt < 2; hwAttempt++) {
           try {
-            var hwChkRes = await fetch("/api/homework-results?studentId=" + encodeURIComponent(studentId) + "&homeworkId=" + encodeURIComponent(hw.id));
+            var hwChkRes = await fetch("/api/homework-results?studentId=" + encodeURIComponent(studentId) + "&homeworkId=" + encodeURIComponent(hw.id) + "&phone=" + encodeURIComponent(getMyPhone()));
             var hwChkData = await hwChkRes.json();
             if (hwChkData && Array.isArray(hwChkData.results)) {
               checkData = hwChkData;
@@ -3190,7 +3191,7 @@ function ExamsTab({ exams, results, completedExamIds, onExamSubmitted, studentId
       }
     } catch (e) {
       try {
-        var verifyRes = await fetch("/api/exam-results?studentId=" + encodeURIComponent(studentId) + "&examId=" + encodeURIComponent(examIdLocal));
+        var verifyRes = await fetch("/api/exam-results?studentId=" + encodeURIComponent(studentId) + "&examId=" + encodeURIComponent(examIdLocal) + "&phone=" + encodeURIComponent(getMyPhone()));
         var verifyData = await verifyRes.json();
         var vResults = Array.isArray(verifyData) ? verifyData : verifyData.results || [];
         var landed = vResults.some(function(r) {
@@ -3222,7 +3223,7 @@ function ExamsTab({ exams, results, completedExamIds, onExamSubmitted, studentId
     var examCheckData = null;
     for (var exChkAttempt = 0; exChkAttempt < 2; exChkAttempt++) {
       try {
-        var checkRes = await fetch("/api/exam-results?studentId=" + studentId + "&examId=" + exam.id);
+        var checkRes = await fetch("/api/exam-results?studentId=" + studentId + "&examId=" + exam.id + "&phone=" + encodeURIComponent(getMyPhone()));
         var checkData = await checkRes.json();
         if (checkData && Array.isArray(checkData.results)) {
           examCheckData = checkData;
@@ -3354,7 +3355,7 @@ function ExamsTab({ exams, results, completedExamIds, onExamSubmitted, studentId
     examReviewBusyRef.current = true;
     setExamReviewRefreshing(true);
     try {
-      var r = await fetch("/api/exam-results?studentId=" + encodeURIComponent(studentId) + "&examId=" + encodeURIComponent(submittedExamId));
+      var r = await fetch("/api/exam-results?studentId=" + encodeURIComponent(studentId) + "&examId=" + encodeURIComponent(submittedExamId) + "&phone=" + encodeURIComponent(getMyPhone()));
       var d = await r.json();
       var raw = null;
       if (d && Array.isArray(d.results) && d.results.length > 0) raw = d.results[0];
