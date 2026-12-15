@@ -43,7 +43,7 @@ self.addEventListener('activate', function (event) {
    غير التنقلات (API/ملفات/فيديو) — تمرير عادي من غير أي كاش */
 self.addEventListener('fetch', function (event) {
   var req = event.request
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' && req.url.indexOf('/api/') === -1) {
     /* (ر23) فشل الشبكة اللحظي مش معناه مفيش نت — ٣ محاولات إعادة متدرجة
        (٧٠٠ ثم ١٣٠٠ ثم ٢٢٠٠ms) قبل ما نطوع صفحة الأوفلاين — عشان رسالة
        «مفيش اتصال» ما تظهرش للمستر والمنصة شغالة (المستر: المنصة بتقول
