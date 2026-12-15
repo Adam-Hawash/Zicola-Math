@@ -56,7 +56,9 @@ export async function GET(request) {
       return NextResponse.json({ ok: false, streak: 0, best: 0, solvedToday: false }, { status: 403, headers: { "Cache-Control": "no-store" } });
     }
     var state = await getXpState(String(st.id));
-    return NextResponse.json({ ok: true, streak: state.streak, best: state.best, lastDay: state.lastDay, solvedToday: state.solvedToday, exemptToday: state.exemptToday, exemptActive: state.exemptActive, exemptDay: state.exemptDay, name: st.name }, { headers: { "Cache-Control": "no-store" } });
+    /* (و134) بنرجّع الحالة الصادقة كاملة: hasRow/broken/safeToday
+       عشان البانر يقول للطالب كلام صح على حالته بالظبط */
+    return NextResponse.json({ ok: true, streak: state.streak, best: state.best, lastDay: state.lastDay, solvedToday: state.solvedToday, exemptToday: state.exemptToday, exemptActive: state.exemptActive, exemptDay: state.exemptDay, hasRow: !!state.hasRow, broken: !!state.broken, safeToday: !!state.safeToday, name: st.name }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("[xp/streak GET] failed:", String(e && e.message || e));
     return NextResponse.json({ ok: false, streak: 0, best: 0, solvedToday: false }, { status: 200, headers: { "Cache-Control": "no-store" } });

@@ -1,25 +1,31 @@
 // @ts-nocheck
 /* ============================================================
-   (وN17) تحدي الإكس بي اليومي — بطلب المستر الحرفي:
+   (وN17 + تصحيح و134) تحدي الإكس بي اليومي — بطلب المستر الحرفي:
    «الطالب لازم يخش ويحل سؤال كل يوم — طالما ما حلش يوم يرجع
-   من الأول، لكن النهاردة عطل فني فيعتبر النهاردة كأنه مش
-   موجود — اللي ما دخلتش تكمل لحد ما هي وقفت، ومن بكره أي
-   طالب ما دخلش يكمل».
+   من الأول، لكن يوم العطل الفني فيعتبر كأنه مش موجود — اللي
+   ما دخلتش تكمل لحد ما هي وقفت، وبعد كده أي طالب ما دخلش
+   يوم يرجع من الأول».
 
    القواعد منفّذة بالحرف:
    1) أي حل سؤال في اليوم (ساحة التحدي / فلاش كاردز / واجب /
       امتحان / تحدي المستر) بيعدّ يوم مكتمل.
-   2) حل كل يوم متتالي = streak +1. يوم من غير حل = السلسلة
-      بترجع من الأول (streak = 1 من جديد) — بيتنفذ من يوم
-      بعد يوم الاستثناء بالظبط زي ما المستر طلب.
-   3) يوم العطل الفني (أول يوم شغّل النسخة دي — بيتسجل
-      تلقائيًا بعلامة siteConfig بتوقيت القاهرة) ما بيقصّ
-      سلسلة حد: اللي ما دخلتش النهاردة بتحافظ على سلسلتها
-      وتكمّل من حيث وقفت.
+   2) حل كل يوم متتالي = streak +1. يوم حقيقي من غير حل =
+      السلسلة بترجع من الأول (streak = 1 من جديد) — بالظبط
+      زي ما المستر طلب.
+   3) يوم العطل الفني (2026-12-14 بتوقيت القاهرة — بالحرف
+      بطلب المستر: «امبارح يوم مش موجود للي فتح الاكس بي»)
+      ما بيقصّ سلسلة حد ولا بيتحسب يوم فائت: اللي ما دخلتشه
+      بتحافظ على سلسلتها وتكمّل من حيث وقفت.
    4) أفضل سلسلة (best) متخزنة عشان تظهر للطالب.
 
-   الجداول: XpStreak (studentId PK) + علامة xp_exempt_day
-   في SiteConfig — كل حاجة بتعمل نفسها من غير أي خطوة يدوية.
+   (تصحيح و134) قبل كده يوم الاستثناء كان بيتسجل تلقائيًا
+   بتاريخ «أول يوم اشتغلت فيه النسخة» — فاتسجل بتاريخ يوم
+   النشر بدل يوم العطل الفعلي، فطلعت رسالة «فوت يوم» لطلاب
+   ما فاتهمش حاجة. دلوقتي التاريخ ثابت مكتوب فوق — من غير
+   أي تسجيل من قاعدة البيانات عشان ما يتلغبطش تاني.
+
+   الجداول: XpStreak (studentId PK) — كل حاجة بتعمل نفسها
+   من غير أي خطوة يدوية.
    ============================================================ */
 
 import { db, safeWrite } from "@/lib/db";
@@ -85,37 +91,36 @@ function evaluateStreak(prevStreak, prevDay, today, exempt) {
   return { streak: 1, reason: "reset" };
 }
 
-/* يوم العطل الفني — بيتسجل أول مرة بتشتغل النسخة دي (توقيت القاهرة).
-   لو اتسجل قبل كده بيرجع زي ما هو — مفيش أي تغيير يدوي مطلوب. */
+/* (و134) يوم العطل الفني — بالحرف بطلب المستر: «امبارح يوم مش
+   موجود للي فتح الاكس بي» — يوم 2026-12-14 بتوقيت القاهرة بقى
+   كأنه مش موجود في حساب السلسلة في كل المنصات: اللي ما حلتش
+   فيه ما بيتقطعتش سلسلتها، واللي حل قبله وبعده بيكمل عادي.
+   تاريخ ثابت مكتوب هنا (مش بيتسجل من قاعدة البيانات ولا بيتحسب
+   من تاريخ النشر) عشان ما يتلغبطش تاني زي ما حصل في و133.
+   لو المستر عايز يوم استثناء تاني في المستقبل — بنغيّر التاريخ ده بس. */
+var XP_EXEMPT_DAY = "2026-12-14";
 export async function exemptDay() {
-  var today = cairoToday(0);
-  try {
-    var flag = await db.siteConfig.findUnique({ where: { key: "xp_exempt_day" } });
-    if (flag && flag.value) return String(flag.value);
-  } catch (e) {
-  }
-  try {
-    await db.siteConfig.create({ data: { key: "xp_exempt_day", value: today } });
-  } catch (e2) {
-    try {
-      await db.siteConfig.update({ where: { key: "xp_exempt_day" }, data: { value: today } });
-    } catch (e3) {
-    }
-  }
-  return today;
+  return XP_EXEMPT_DAY;
 }
 
 /* التقييم بدون كتابة — بيتستخدم في العرض (GET) عشان الطالب يشوف
-   حالته الحقيقية حتى لو لسه ما حلّش النهاردة */
+   حالته الحقيقية حتى لو لسه ما حلّش النهاردة.
+   (و134) بنرجّع كمان الحالة الصادقة للبانر:
+   - hasRow: للطالب عنده سجل سلسلة أصلًا (مش جديد).
+   - broken: سلسلته اتقطعت فعلًا (فات يوم حقيقي مش يوم الاستثناء) —
+     الرسالة الوحيدة اللي يظهر فيها «ابدأ من جديد».
+   - safeToday: سلسلته موجودة وسليمة النهاردة (الفائت الوحيد هو
+     يوم العطل الفني) — بس لازم يحل النهاردة عشان يكمّل بعده. */
 export async function getXpState(studentId) {
   await ensureXpTable();
   var exempt = await exemptDay();
   var today = cairoToday(0);
-  var out = { streak: 0, best: 0, lastDay: "", solvedToday: false, exemptDay: exempt, exemptToday: exempt === today, exemptActive: false };
+  var out = { streak: 0, best: 0, lastDay: "", solvedToday: false, exemptDay: exempt, exemptToday: exempt === today, exemptActive: false, hasRow: false, broken: false, safeToday: false };
   try {
     var rows = await db.$queryRawUnsafe("SELECT streak, best, lastDay FROM XpStreak WHERE studentId = ? LIMIT 1", String(studentId || ""));
     var row = rows && rows.length ? rows[0] : null;
     if (!row) return out;
+    out.hasRow = true;
     out.streak = Math.max(0, Number(row.streak) || 0);
     out.best = Math.max(out.streak, Number(row.best) || 0);
     out.lastDay = String(row.lastDay || "");
@@ -125,8 +130,11 @@ export async function getXpState(studentId) {
       if (ev.reason === "reset") {
         out.streak = 0;
         out.effectiveReset = true;
+        out.broken = true;
       } else if (out.exemptToday) {
         out.exemptActive = true;
+      } else {
+        out.safeToday = true;
       }
     } else if (out.solvedToday && out.exemptToday) {
       out.exemptActive = true;

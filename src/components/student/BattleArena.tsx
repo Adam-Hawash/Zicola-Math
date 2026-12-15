@@ -1941,9 +1941,11 @@ function TeacherMode({ studentId, studentName }) {
           {data && data.myEntry ? <motion.div
     initial={{ opacity: 0, scale: 0.96 }}
     animate={{ opacity: 1, scale: 1 }}
-    className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 p-4 text-center font-black text-emerald-700 dark:text-emerald-300"
+    className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 p-4 text-center space-y-1.5"
+    dir="rtl"
   >
-              You're done ✅ — check your result on the leaderboard 👇
+              <p className="font-black text-emerald-700 dark:text-emerald-300">جاوبت على تحدي المستر ده قبل كده ✅ — إجابة واحدة لكل تحدي.</p>
+              <p className="text-xs font-bold text-muted-foreground leading-relaxed">عشان تحافظ على سلسلة الإكس بي النهاردة: جرّب <span className="text-foreground">فلاش كاردز</span> أو <span className="text-foreground">محاولة ساحة</span> أو حِل <span className="text-foreground">واجب / امتحان</span> — أي حل سؤال بيعدّ لك.</p>
             </motion.div> : <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {active.options.map(function(opt, i) {
     return <Button

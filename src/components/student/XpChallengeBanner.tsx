@@ -1,13 +1,21 @@
 "use client";
 /* ============================================================
-   (وN17) تحدي الإكس بي اليومي — بانر بسيط فوق صفحة الطالب:
-   «سلسلتك N يوم — لازم تحل سؤال كل يوم عشان تكمل — لو ما
-   حلّتش يوم يرجع من الأول» + حالة النهاردة (يوم الاستثناء).
+   (وN17 + تصحيح و134) تحدي الإكس بي اليومي — بانر فوق صفحة
+   الطالب بيقول للحالة الصادقة بالظبط، من غير أي كذب:
+   - طالب لسه ما بدأش (مفيش سلسلة): رسالة ترحيب «حل سؤال النهاردة
+     يبدأ سلسلتك» — من غير أي تهديد «فوت يوم» لأنه ما فاتهش حاجة.
+   - حلّيت النهاردة: أخضر ✓.
+   - سلسلة موجودة وسليمة (الفائت الوحيد هو يوم العطل الفني):
+     «سلسلتك محفوظة — بس لازم تحل النهاردة عشان تكمّل».
+   - سلسلة اتقطعت فعلًا (فات يوم حقيقي مش يوم العطل): نفس كلمة
+     المستر «هترجع من الأول» — بس للحالة دي بس.
+   - يوم العطل الفني نفسه (لو اتحدد يوم استثناء = النهاردة):
+     «النهاردة مش بيتحسب — سلسلتك محفوظة».
    المصدر: /api/xp/streak — الهوية من رقم الطالب المسجل في
    الستور (نفس قواعد الملكية بتاعة المنصة).
    ============================================================ */
 import { useEffect, useState, useCallback } from "react";
-import { Flame, CheckCircle2, CircleDashed, Info } from "lucide-react";
+import { Flame, CheckCircle2, CircleDashed, Info, Rocket, Scissors } from "lucide-react";
 import { getMyPhone } from "@/lib/my-identity";
 
 export function XpChallengeBanner() {
@@ -45,11 +53,33 @@ export function XpChallengeBanner() {
     };
   }, [load]);
 
-  if (hidden || !st || !st.ok || !st.streak && !st.exemptToday) return null;
+  if (hidden || !st || !st.ok) return null;
   var streak = Number(st.streak || 0);
   var best = Math.max(streak, Number(st.best || 0));
   var solved = !!st.solvedToday;
   var exempt = !!st.exemptToday;
+  var broken = !!st.broken;
+  var hasRow = !!st.hasRow;
+  var safeToday = !!st.safeToday;
+  /* الرسالة الصادقة حسب الحالة بالظبط — مفيش «فوت يوم» لطالب ما فاتهش حاجة */
+  var icon = null;
+  var msg = null;
+  if (solved) {
+    icon = <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />;
+    msg = <>حلّيت سؤال النهاردة — سلسلتك في أمان، كمل كده!</>;
+  } else if (exempt && streak > 0) {
+    icon = <Info className="h-3.5 w-3.5 text-amber-600 shrink-0" />;
+    msg = <>النهاردة يوم استثناء (العطل الفني) — سلسلتك محفوظة وبتكمل من حيث وقفت. من بكره لازم تحل سؤال كل يوم!</>;
+  } else if (broken) {
+    icon = <Scissors className="h-3.5 w-3.5 text-red-500 shrink-0" />;
+    msg = <>سلسلتك اتقطعت لأنك فوتت يوم حقيقي من غير حل — حِل سؤال واحد النهاردة (تحدي المستر / فلاش كاردز / واجب / امتحان) وهتبدأ سلسلة جديدة من أول يوم.</>;
+  } else if (streak > 0 && (safeToday || hasRow)) {
+    icon = <CircleDashed className="h-3.5 w-3.5 text-amber-600 shrink-0" />;
+    msg = <>سلسلتك محفوظة لحد ما تحل — لازم تحل سؤال واحد النهاردة (تحدي المستر / فلاش كاردز / واجب / امتحان) عشان تكمّل، لأن يوم من غير حل حقيقي بيرجعك من الأول.</>;
+  } else {
+    icon = <Rocket className="h-3.5 w-3.5 text-orange-500 shrink-0" />;
+    msg = <>حِل سؤال واحد النهاردة (تحدي المستر / فلاش كاردز / واجب / امتحان) يبدأ سلسلتك — وبعده كل يوم متتالي بيزوّد سلسلتك، يوم من غير حل حقيقي بيرجعها من الأول.</>;
+  }
   return <div
       className="mb-4 rounded-xl border px-4 py-3 flex items-start gap-3 bg-gradient-to-l from-orange-500/10 via-amber-500/10 to-transparent border-amber-500/40"
       dir="rtl"
@@ -59,15 +89,12 @@ export function XpChallengeBanner() {
       <Flame className={"h-5 w-5 shrink-0 mt-0.5 " + (streak > 0 ? "text-orange-500" : "text-muted-foreground")} />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-bold text-foreground leading-relaxed">
-          تحدي الإكس بي اليومي — سلسلتك: <span dir="ltr" className="text-orange-600 dark:text-orange-400">{streak}</span> يوم
-          <span className="text-muted-foreground font-medium"> · أفضل سلسلة: <span dir="ltr">{best}</span></span>
+          تحدي الإكس بي اليومي{streak > 0 ? <> — سلسلتك: <span dir="ltr" className="text-orange-600 dark:text-orange-400">{streak}</span> يوم</> : null}
+          {best > 0 ? <span className="text-muted-foreground font-medium"> · أفضل سلسلة: <span dir="ltr">{best}</span></span> : null}
         </p>
-        <p className="text-xs text-muted-foreground leading-relaxed mt-1 flex items-center gap-1.5 flex-wrap">
-          {solved
-            ? <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" /> حلّيت سؤال النهاردة — سلسلتك في أمان، كمل كده!</>
-            : exempt && streak > 0
-              ? <><Info className="h-3.5 w-3.5 text-amber-600 shrink-0" /> النهاردة يوم استثناء (العطل الفني) — سلسلتك محفوظة وبتكمل من حيث وقفت. من بكره لازم تحل سؤال كل يوم!</>
-              : <><CircleDashed className="h-3.5 w-3.5 text-amber-600 shrink-0" /> لازم تحل سؤال واحد النهاردة (ساحة التحدي / فلاش كاردز / واجب / امتحان) عشان سلسلتك تكمّل — يوم من غير حل بترجع من الأول.</>}
+        <p className="text-xs text-muted-foreground leading-relaxed mt-1 flex items-start gap-1.5 flex-wrap">
+          {icon}
+          <span className="flex-1 min-w-0">{msg}</span>
         </p>
       </div>
       <button
