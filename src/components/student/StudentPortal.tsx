@@ -41,6 +41,7 @@ import {
 import { useState, useEffect, useRef, useMemo } from "react";
 import { BattleArena } from "@/components/student/BattleArena";
 import { PracticeGenerator } from "@/components/student/PracticeGenerator";
+import { XpChallengeBanner } from "@/components/student/XpChallengeBanner";
 import Image from "next/image";
 import { toast } from "sonner";
 export function isPrivateLessonTitle(t) {
@@ -573,6 +574,13 @@ function StudentPortalInner() {
   }
             {tabBadges[tab.id] > 0 && <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold">{tabBadges[tab.id] > 99 ? "99+" : tabBadges[tab.id]}</span>}
           </button>)}
+      </div>
+
+      {
+    /* (وN17) تحدي الإكس بي اليومي — بانر فوق محتوى التابات في كل صفحة الطالب */
+  }
+      <div className="px-4 pt-4">
+        <XpChallengeBanner />
       </div>
 
       {
