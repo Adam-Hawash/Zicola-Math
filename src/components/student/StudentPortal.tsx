@@ -777,23 +777,13 @@ function VideosTab({ videos, watchedIds, approvedVideoIds, studentId, grade, vid
       return (a.orderIndex || 0) - (b.orderIndex || 0);
     });
   }, [visibleOrdered]);
+  /* (وN18) فتح كل الفيديوهات بطلب المستر الحرفي — «عاوز كل الفيديوهات تبقى
+     مفتوحة — الطالب عادي ممكن يشوف الفيديو الأخير من غير ما يشوف اللي قبله»:
+     مفيش أي قفل تتابعي في الواجهة — كل الفيديوهات مفتوحة، والقفل الوحيد
+     اللي فاضل = الجدولة الزمنية (هيفتح بعد الحصة) والفيديوهات بفلوس */
   const lockedMap = useMemo(function() {
-    var map = {};
-    var prevTrackable = null;
-    seqOrdered.forEach(function(v) {
-      var k = videoKindOf(v);
-      var trackable = k === "youtube" || k === "file";
-      if (trackable && prevTrackable) {
-        var pct = mergedProgress[prevTrackable] || 0;
-        map[v.id] = pct < 99;
-      } else {
-        map[v.id] = false;
-      }
-      var paidNoAccess = (Number(v.price) || 0) > 0 && !effectiveApproved.has(v.id) && !accessUncertain;
-      if (trackable && !paidNoAccess) prevTrackable = v.id;
-    });
-    return map;
-  }, [seqOrdered, mergedProgress, effectiveApproved, accessUncertain]);
+    return {};
+  }, []);
   const prevVideoMap = useMemo(function() {
     var map = {};
     var prevTrackable = null;
