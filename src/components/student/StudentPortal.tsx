@@ -41,7 +41,6 @@ import {
 import { useState, useEffect, useRef, useMemo } from "react";
 import { BattleArena } from "@/components/student/BattleArena";
 import { PracticeGenerator } from "@/components/student/PracticeGenerator";
-import { XpChallengeBanner } from "@/components/student/XpChallengeBanner";
 import Image from "next/image";
 import { toast } from "sonner";
 export function isPrivateLessonTitle(t) {
@@ -577,11 +576,10 @@ function StudentPortalInner() {
       </div>
 
       {
-    /* (وN17) تحدي الإكس بي اليومي — بانر فوق محتوى التابات في كل صفحة الطالب */
+    /* (و148ج) تحدي الإكس بي اتلغى من منصة ذكولا خالص بطلب المستر الحرفي:
+       «الغي تحدي الاكس بي من منصة ماجينيس وذا كولا الناس وخليه موجود بس
+       في منصة مستر شريف السيد» — بانر التحدي اتمسح نهائيًا */
   }
-      <div className="px-4 pt-4">
-        <XpChallengeBanner />
-      </div>
 
       {
     /* Tab Content */
