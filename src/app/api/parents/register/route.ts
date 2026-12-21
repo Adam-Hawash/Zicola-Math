@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db, safeWrite } from "@/lib/db";
 import { ensureParentStudentTable, linkParentStudent } from "@/lib/parent-students";
 import { rateLimitRequest, clientIp } from "@/lib/rate-limit";
-import { passwordMatches, hashPassword } from "@/lib/student-auth";
+import { passwordMatches, storePassword } from "@/lib/student-auth";
 var parentDdlDone = null;
 function ensureParentTable() {
   if (!parentDdlDone) {
@@ -307,7 +307,9 @@ export async function POST(request) {
           data: {
             name: parentNameDefault,
             phone: parentPhoneNorm,
-            password: hashPassword(parentPassword),
+            /* (و150 التحصين) كلمة سر الطالب بتتخزن نص صريح منسّق — تظهر للمستر
+               في لوحة التحكم زي ما ولي الأمر كتبها بالظبط */
+            password: storePassword(parentPassword),
             studentId: student.id
           }
         });

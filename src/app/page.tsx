@@ -86,6 +86,38 @@ const AdminDashboard = dynamic(() => import("@/components/admin/AdminDashboard")
 });
 var MIN_LOADING_MS = 600;
 var MAX_LOADING_MS = 3e3;
+/* (و150 التحصين) بوابة الأدمن على العميل — ضد استغلال الكونسول: أي حد
+   يفتح لوحة الأدمن من Fiber/Zustand أو الكونسول من غير جلسة أدمن حقيقية
+   موقّعة (كوكي) بيتصرف فورًا: النداء /api/admin/whoami بيفشل فبنمسح
+   بيانات الأدمن الوهمية من الحالة وlocalStorage ونرجّع اللاندينغ */
+function AdminGate() {
+  const [gateOk, setGateOk] = useState(false);
+  const [gateDone, setGateDone] = useState(false);
+  useEffect(() => {
+    var dead = false;
+    fetch("/api/admin/whoami", { cache: "no-store" }).then(function(r) {
+      if (dead) return;
+      if (r.ok) {
+        setGateOk(true);
+      } else {
+        setGateDone(true);
+        try {
+          localStorage.removeItem("mg_admin");
+          localStorage.removeItem("mg_admin_community_seen");
+        } catch (e0) {}
+        try {
+          useAppStore.getState().logout();
+        } catch (e1) {}
+      }
+    }).catch(function() {
+      if (!dead) setGateDone(true);
+    });
+    return function() { dead = true; };
+  }, []);
+  if (gateOk) return <AdminDashboard />;
+  if (gateDone) return null;
+  return <div className="flex items-center justify-center py-20" aria-busy="true"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>;
+}
 export default function HomePage() {
   var store = useAppStore();
   var currentView = store.currentView || "landing";
@@ -259,7 +291,7 @@ export default function HomePage() {
       {currentView === "student-pending" && <StudentPendingView />}
       {currentView === "student-portal" && <StudentPortal />}
       {currentView === "student-payment" && <StudentPaymentView />}
-      {currentView === "admin-dashboard" && <AdminDashboard />}
+      {currentView === "admin-dashboard" && <AdminGate />}
 
       {
     /* (2026-و37) شاشات ولي الأمر */

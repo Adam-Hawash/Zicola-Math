@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export async function GET(_request, { params }) {
   try {
     const { id } = await params;
@@ -14,6 +15,13 @@ export async function GET(_request, { params }) {
   }
 }
 export async function PUT(request, { params }) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const body = await request.json();
@@ -37,6 +45,13 @@ export async function PUT(request, { params }) {
   }
 }
 export async function DELETE(_request, { params }) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     const { id } = await params;
     const existing = await db.announcement.findUnique({ where: { id } });

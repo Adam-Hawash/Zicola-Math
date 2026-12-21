@@ -75,10 +75,22 @@ export async function GET(request, { params }) {
     var totalBytes = Math.max(0, Math.floor(dataLen / 4) * 3 - padCount);
     var contentType = meta.fileType || "application/octet-stream";
     var fileName = meta.filename || "download";
+    /* (و150 التحصين) النوع الفعلي المسموح — الـ Content-Type المخزّن كان
+       بيتخزن زي ما العميل بعتّه، فمكن حد يرفع HTML/SVG/JS وييجي يفتح لينكه
+       على دومين المنصة = ثغرة سرقة جلسة الأدمن. القاعدة: الأنواع المعروفة
+       الآمنة (صور/فيديو/PDF/صوت) بس هي اللي بتتفتح inline، وأي حاجة تانية
+       (نص أو مجهولة) بتتنزّل attachment بصيغة ثنائية عشوائية — ومستحيل
+       تتنفّذ كصفحة. والرد كله واقي بـ CSP sandbox + nosniff. */
+    var SAFE_INLINE = { "image/jpeg": 1, "image/png": 1, "image/webp": 1, "image/gif": 1, "video/mp4": 1, "video/webm": 1, "video/quicktime": 1, "application/pdf": 1, "audio/mpeg": 1, "audio/wav": 1 };
+    var EXT_MAP = { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", m4v: "video/mp4", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf", mp3: "audio/mpeg", wav: "audio/wav", txt: "application/octet-stream", md: "application/octet-stream", csv: "application/octet-stream" };
+    var rawType = String(contentType || "").toLowerCase().split(";")[0].trim();
+    var ext = String(meta.filename || "").toLowerCase().split(".").pop() || "";
+    var finalType = SAFE_INLINE[rawType] ? rawType : (EXT_MAP[ext] || "application/octet-stream");
+    var forceDownload = finalType === "application/octet-stream";
     const wantDownload = searchParams.get("dl") === "1";
     const safeFileName = (fileName || "download").replace(/[\r\n"\\]/g, "_");
     const asciiFallback = safeFileName.replace(/[^\x20-\x7E]/g, "_") || "download";
-    var disposition = (wantDownload ? "attachment" : "inline") + '; filename="' + asciiFallback + '"';
+    var disposition = ((wantDownload || forceDownload) ? "attachment" : "inline") + '; filename="' + asciiFallback + '"';
     if (safeFileName !== asciiFallback) {
       try {
         disposition += "; filename*=UTF-8''" + encodeURIComponent(safeFileName);
@@ -143,12 +155,14 @@ export async function GET(request, { params }) {
         return new NextResponse(bytes, {
           status: 206,
           headers: {
-            "Content-Type": contentType,
+            "Content-Type": finalType,
             "Content-Disposition": disposition,
             "Content-Range": "bytes " + rStart + "-" + rEnd + "/" + totalBytes,
             "Accept-Ranges": "bytes",
             "Content-Length": String(len),
-            "Cache-Control": "private, no-store"
+            "Cache-Control": "private, no-store",
+            "Content-Security-Policy": "sandbox",
+            "X-Content-Type-Options": "nosniff"
           }
         });
       }
@@ -165,14 +179,16 @@ export async function GET(request, { params }) {
     var finalFile = new NextResponse(bytes, {
       status: 200,
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": finalType,
         "Content-Disposition": disposition,
         // الفيديو محمي فمفيش كاش عام عليه — الصور تنكاش عادي
-        "Cache-Control": String(contentType).startsWith("video/") ? "private, no-store" : "public, max-age=31536000, immutable",
-        "Accept-Ranges": "bytes"
+        "Cache-Control": String(finalType).startsWith("video/") ? "private, no-store" : "public, max-age=31536000, immutable",
+        "Accept-Ranges": "bytes",
+        "Content-Security-Policy": "sandbox",
+        "X-Content-Type-Options": "nosniff"
       }
     });
-    if (edgeCache && !String(contentType).startsWith("video/")) {
+    if (edgeCache && !String(finalType).startsWith("video/")) {
       try {
         var opennextApi = await import("@opennextjs/cloudflare");
         var cfCtx = opennextApi.getCloudflareContext();

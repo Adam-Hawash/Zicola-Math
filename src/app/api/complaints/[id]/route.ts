@@ -3,11 +3,19 @@ import { NextResponse } from "next/server";
 import { db, safeWrite } from "@/lib/db";
 import { notifyStudent } from "@/lib/notify";
 import { insertDeviceMessage } from "@/lib/device-messages";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export var maxDuration = 10;
 function cleanText(v, max) {
   return String(v == null ? "" : v).trim().slice(0, max);
 }
 export async function PATCH(request, ctx) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     var id = "";
     try {
@@ -85,6 +93,13 @@ export async function PATCH(request, ctx) {
   }
 }
 export async function DELETE(_request, ctx) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     var p = ctx && ctx.params && typeof ctx.params.then === "function" ? await ctx.params : ctx.params;
     var id = String(p && p.id || "");

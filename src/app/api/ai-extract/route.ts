@@ -8,6 +8,7 @@ import { cleanTextDeep } from "@/lib/math-text-n5";
 import { splitEmbeddedOptions } from "@/lib/question-split";
 import { db } from "@/lib/db";
 import { directDownloadCandidates, isHtmlContentType, extractDriveFileId, buildConfirmedDriveUrl } from "@/lib/drive-url";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export const runtime = "nodejs";
 export const maxDuration = 180;
 function toBase64(file) {
@@ -60,6 +61,13 @@ function parseAIJson(text) {
   return parseAIJsonRobust(text);
 }
 export async function POST(request) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     var formData = await request.formData();
     var questionFile = formData.get("file") || formData.get("questionFile");

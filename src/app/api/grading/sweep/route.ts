@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { ensureResultColumns, gradesLookPending, cleanupOrphanResults, questionsHaveWriting } from "@/lib/regrade-core";
 import { finishPendingForExamResult, finishPendingForHomeworkResult } from "@/lib/finish-pending";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 async function runSweep(limit) {
@@ -49,6 +50,13 @@ async function runSweep(limit) {
   return { cleanedOrphans: cleaned, fixed, remaining: Math.max(0, remaining), done: remaining <= 0 };
 }
 export async function POST(request) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     var limit = 5;
     try {
@@ -64,6 +72,13 @@ export async function POST(request) {
   }
 }
 export async function GET() {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     var result = await runSweep(3);
     return NextResponse.json(result);

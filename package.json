@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "build": "prisma generate && next build",
+    "test:security": "playwright test security-audit.spec.ts",
+    "audit:api": "node api-security-check.js",
     "build:cf": "opennextjs-cloudflare build && node scripts/patch-cf-instrumentation.mjs && node scripts/patch-cf-worker-entry.mjs",
     "dev": "next dev",
     "start": "next start",
@@ -63,6 +65,7 @@
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "^1.20.17",
+    "@playwright/test": "^1.49.1",
     "@types/katex": "^0.16.8",
     "@types/web-push": "^3.6.4",
     "wrangler": "^4.164.0"

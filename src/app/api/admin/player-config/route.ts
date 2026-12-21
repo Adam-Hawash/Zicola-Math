@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { db, safeWrite } from "@/lib/db";
 import { sanitizePlayerConfig } from "@/lib/player-config";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export const dynamic = "force-dynamic";
 var KEY = "player_config";
 export async function GET() {
@@ -14,6 +15,13 @@ export async function GET() {
   }
 }
 export async function POST(request) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     var body = await request.json();
     var config = sanitizePlayerConfig(body && body.config ? body.config : body);

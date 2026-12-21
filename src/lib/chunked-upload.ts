@@ -1,5 +1,17 @@
+import { getMyPhone } from "@/lib/my-identity";
+
 const CHUNK_SIZE = 2097150;
 const UPLOAD_TIMEOUT = 3e5;
+/* (و150 التحصين) هوية الطالب المسجل بتمشي مع كل نداء رفع — السيرفر
+   بيرفض رفع حل الواجبات من غير رقم طالب مسجل في الداتا */
+function myUploadHeaders() {
+  try {
+    var ph = getMyPhone();
+    return ph ? { "X-My-Phone": String(ph) } : {};
+  } catch (e) {
+    return {};
+  }
+}
 function uploadWithTimeout(url, options) {
   return Promise.race([
     fetch(url, options),
@@ -28,7 +40,7 @@ async function uploadOnce(file, category, onProgress, statusMsg) {
     fd.append("totalChunks", "1");
     fd.append("fileName", file.name);
     fd.append("category", category);
-    const res = await uploadChunkWithRetry("/api/upload/chunk", { method: "POST", body: fd });
+    const res = await uploadChunkWithRetry("/api/upload/chunk", { method: "POST", body: fd, headers: myUploadHeaders() });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "\u0641\u0634\u0644 \u0627\u0644\u0631\u0641\u0639");
     verifySize(data, file.size);
@@ -49,7 +61,7 @@ async function uploadOnce(file, category, onProgress, statusMsg) {
     fd.append("category", category);
     if (statusMsg) statusMsg(`\u062C\u0627\u0631\u064A \u0631\u0641\u0639 \u0627\u0644\u062C\u0632\u0621 ${i + 1} \u0645\u0646 ${totalChunks}...`);
     if (onProgress) onProgress(Math.round((i + 1) / totalChunks * 95));
-    const res = await uploadChunkWithRetry("/api/upload/chunk", { method: "POST", body: fd });
+    const res = await uploadChunkWithRetry("/api/upload/chunk", { method: "POST", body: fd, headers: myUploadHeaders() });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || `\u062E\u0637\u0623 \u0641\u064A \u0631\u0641\u0639 \u0627\u0644\u062C\u0632\u0621 ${i + 1}`);
     if (data.done) {

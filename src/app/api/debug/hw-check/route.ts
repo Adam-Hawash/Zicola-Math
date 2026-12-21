@@ -1,7 +1,15 @@
 // @ts-nocheck
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export async function GET(request) {
+  /* (و150 التحصين) بوابة الأدمن — راوت ديباج بيعدّل على القاعدة وبيلقّي بيانات: من غير جلسة أدمن حقيقية مرفوض فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   const { searchParams } = new URL(request.url);
   const studentId = searchParams.get("studentId");
   if (!studentId) {

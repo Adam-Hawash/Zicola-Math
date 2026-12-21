@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { db, safeWrite } from "@/lib/db";
 import { DEFAULT_PARENT_TEMPLATE } from "@/lib/parent-message";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export const dynamic = "force-dynamic";
 var KEY = "parent_msg_template";
 export async function GET() {
@@ -13,6 +14,13 @@ export async function GET() {
   }
 }
 export async function POST(request) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     var body = await request.json();
     var template = String(body && body.template || "").trim();

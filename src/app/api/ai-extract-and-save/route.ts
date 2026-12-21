@@ -5,9 +5,17 @@ import { callGemini as callGeminiCentral, hasGeminiKey } from "@/lib/gemini";
 import { parseAIJsonRobust } from "@/lib/ai-json";
 import { cleanTextDeep } from "@/lib/math-text-n5";
 import { splitEmbeddedOptions } from "@/lib/question-split";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 export async function POST(request) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   try {
     var formData = await request.formData();
     var file = formData.get("file");

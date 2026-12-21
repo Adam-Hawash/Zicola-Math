@@ -4,7 +4,7 @@ import { db, safeWrite } from "@/lib/db";
 import { makeLibsqlClient, ensureSchema } from "@/lib/ensure-schema";
 import { verifyAdminRequest } from "@/lib/admin-session";
 import { rateLimitRequest, clientIp } from "@/lib/rate-limit";
-import { passwordMatches, hashPassword, looksHashed } from "@/lib/student-auth";
+import { passwordMatches, storePassword } from "@/lib/student-auth";
 var schemaReady = null;
 function ensureStudentSchema() {
   if (!schemaReady) {
@@ -294,18 +294,13 @@ export async function GET(request) {
           });
           return t.replace(/\s+/g, "").trim().toLowerCase();
         };
-        /* التحصين v2: مقارنة bcrypt-aware — لو المخزّن نص عادي بيتقارن
-           مطبّع وبيترقّى لبكريبت فورًا بعد أول دخول ناجح */
+        /* التحصين v2: مقارنة bcrypt-aware — لو المخزّن hash بيتقارن
+           بالبكريبت ولو نص عادي بيتقارن مطبّع. من غير أي ترقية وقت
+           الدخول — الترقية اللحظية كانت بتكسر كلمات السر الصحيحة */
         var storedPw = String(student.password || "");
         var pwOk = passwordMatches(storedPw, password);
         if (!password || !pwOk) {
           return NextResponse.json({ students: [], total: 0, page: 1, pageSize: 1, totalPages: 0, reason: "wrong_password" }, { status: 403, headers: noStore });
-        }
-        try {
-          if (!looksHashed(storedPw)) {
-            await db.student.update({ where: { id: student.id }, data: { password: hashPassword(password) } });
-          }
-        } catch (ePwUp) {
         }
         var st = student.status;
         if (st === "rejected" || st === "refused") {
@@ -597,9 +592,10 @@ export async function POST(request) {
           status,
           parentName,
           parentPhone,
-          /* التحصين v3: كلمة السر بتتخزن متشفرة (bcrypt) من أول تسجيل —
-             مش نص صريح مستنى أول دخول */
-          password: hashPassword(password),
+          /* (و150 التحصين) كلمة السر بتتخزن نص صريح منسّق — طلب المستر:
+             لازم تظهر له في لوحة التحكم زي ما الطالب كتبها بالظبط،
+             والمقارنة بتظل مطبّعة فالإدخال بأي شكل بيدخل عادي */
+          password: storePassword(password),
           deviceId,
           deviceFp,
           deviceTraits,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db, safeWrite } from "@/lib/db";
 import { isAdmin } from "@/lib/video-guard";
+import { verifyAdminRequest } from "@/lib/admin-session";
 export const dynamic = "force-dynamic";
 export async function GET(request) {
   const adminId = new URL(request.url).searchParams.get("adminId");
@@ -29,6 +30,13 @@ export async function GET(request) {
   }
 }
 export async function POST(request) {
+  /* (و150 التحصين) بوابة الأدمن — العملية دي إدارية: من غير جلسة أدمن حقيقية (كوكي موقّع) مرفوضة فورًا */
+  try {
+    var _aidAdmin = await verifyAdminRequest();
+    if (!_aidAdmin) return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  } catch (_eGate) {
+    return NextResponse.json({ error: "غير مصرح — تسجيل دخول الأدمن مطلوب" }, { status: 401 });
+  }
   const body = await request.json().catch(() => null);
   const adminId = body?.adminId;
   if (!await isAdmin(adminId)) {

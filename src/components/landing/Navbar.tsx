@@ -475,6 +475,8 @@ function AdminLoginDialog() {
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 pt-2">
+          {/* (و150 التحصين) حقول دخول الأدمن داخل فورم صحيح — تحذير كروم */}
+          <form noValidate autoComplete="on" onSubmit={function(e) { e.preventDefault(); }}>
           <div className="space-y-2">
             <Label htmlFor="admin-dialog-email" className="text-foreground">
               اسم المستخدم أو البريد الإلكتروني
@@ -520,6 +522,7 @@ function AdminLoginDialog() {
                 جاري تسجيل الدخول...
               </> : "\u062F\u062E\u0648\u0644 \u0644\u0648\u062D\u0629 \u0627\u0644\u062A\u062D\u0643\u0645"}
           </Button>
+          </form>
         </div>
       </DialogContent>
     </Dialog>;

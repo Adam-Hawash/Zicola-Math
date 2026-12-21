@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { db, safeWrite } from "@/lib/db";
 import { linkParentStudent, listParentStudents, normPhone, normName, normPwd } from "@/lib/parent-students";
 import { rateLimitRequest, clientIp } from "@/lib/rate-limit";
-import { passwordMatches, hashPassword } from "@/lib/student-auth";
+import { passwordMatches, storePassword } from "@/lib/student-auth";
 var parentDdlDone = null;
 function ensureParentTable() {
   if (!parentDdlDone) {
@@ -119,7 +119,8 @@ export async function POST(request) {
           pid,
           newName,
           newPhone,
-          hashPassword(newPwd),
+          /* (و150 التحصين) نص صريح منسّق — زي تسجيل الطالب العادي */
+          storePassword(newPwd),
           newGrade || "",
           String(parent.name || ""),
           parentPhoneNorm
