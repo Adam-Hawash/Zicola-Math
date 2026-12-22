@@ -14,8 +14,10 @@
      ممنوع كاش أي API/ملفات (بيانات حية).
    ============================================================ */
 
-/* (Z-6) PWA — كاش صفحة الأوفلاين بس */
-var PWA_CACHE = 'zc-pwa-v2'
+/* (Z-6) PWA — كاش صفحة الأوفلاين بس
+   (و154) رفع اسم الكاش لـ v3: النسخ القديمة كانت مخزّنة offline.html فيها
+   لينك احتياطي ميت (404) — تغيير الاسم بيجبر الكاش يتبنى من جديد */
+var PWA_CACHE = 'zc-pwa-v3'
 var OFFLINE_URL = '/offline.html'
 
 self.addEventListener('install', function (event) {
@@ -72,7 +74,7 @@ self.addEventListener('fetch', function (event) {
           if (hit2) return hit2
         } catch (eC) { }
         return new Response(
-          '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Zicola In Math</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0F0D0A;color:#F5EFE0;font-family:system-ui,sans-serif;text-align:center"><div><h1 style="font-size:20px;color:#E5BE5A">المنصة بتقفل وتفتح لحظة — نشر جديد</h1><p style="color:#B9AF97">اعمل إعادة محاولة بعد ثواني</p><button onclick="location.reload()" style="background:#C49A38;color:#0F0D0A;font-weight:700;border:0;border-radius:12px;padding:12px 28px;font-size:15px;cursor:pointer">إعادة المحاولة</button></div></body></html>',
+          '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Zicola In Math</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0F0D0A;color:#F5EFE0;font-family:system-ui,sans-serif;text-align:center"><div style="max-width:440px;padding:24px"><h1 style="font-size:20px;color:#E5BE5A">المنصة بتقفل وتفتح لحظة — نشر جديد</h1><p style="color:#B9AF97">اعمل إعادة محاولة بعد ثواني</p><button onclick="location.reload()" style="background:#C49A38;color:#0F0D0A;font-weight:700;border:0;border-radius:12px;padding:12px 28px;font-size:15px;cursor:pointer">إعادة المحاولة</button><p style="margin:18px 0 0;font-size:13px;color:#B9AF97;line-height:1.8">لو افتحت بعد محاولات؟ افتحها من <b style="color:#F5EFE0">بيانات الخلية</b> بدل الواي فاي أو غيّر الـ DNS لـ <b style="color:#F5EFE0">1.1.1.1</b> — الاتصال بيكمل لوحده أول ما يظبط</p></div></body></html>',
           { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }
         )
       })()
