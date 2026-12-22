@@ -8,6 +8,7 @@ import { FloatingInstallButton } from "@/components/InstallPwaButton";
 import { RecordingGuard } from "@/components/RecordingGuard";
 import { DevToolsGuard } from "@/components/DevToolsGuard";
 import { DeviceMessages } from "@/components/DeviceMessages";
+import { SwSelfHeal } from "@/components/SwSelfHeal";
 import { LangBoot } from "@/lib/i18n";
 import { GATE_PATCH } from "@/lib/gate";
 import { RadixDirection } from "@/components/RadixDirection";
@@ -177,6 +178,10 @@ export default async function RootLayout({
        من الجهاز اللي بعت منه الشكوى تظهرله رسالة الأدمن بالحل */
   }
         <DeviceMessages />
+        {
+    /* (و153) الشفاء الذاتي للـ Service Worker */
+  }
+        <SwSelfHeal />
         <Toaster />
         {
     /* Toaster بتاع sonner — كل رسائل التنبيه في المنصة بتستخدمه (toast من sonner) */
