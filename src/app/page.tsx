@@ -79,7 +79,26 @@ const ParentRegisterView = dynamic(() => import("@/components/parent/ParentAuthP
   ssr: false,
   loading: () => <div className="flex items-center justify-center py-20"><div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" /></div>
 });
-const AdminDashboard = dynamic(() => import("@/components/admin/AdminDashboard").then((m) => ({ default: m.default || m.AdminDashboard })), {
+/* (و156) تحميل لوحة الأدمن: لو الـ chunk فشل (نسخة قديمة محفوظة في
+   المتصفح بعد نشر جديد) بنعمل إعادة تحميل واحدة تلقائيًا — وبعدها بنرمي
+   الخطأ للحاجز في src/app/error.tsx اللي بيعرض النص بدل ما المنصة تقع */
+function importAdminDashboard() {
+  return import("@/components/admin/AdminDashboard").then(function(m) {
+    return { default: m.default || m.AdminDashboard };
+  }).catch(function(e) {
+    try {
+      var KEY = "mg_admin_chunk_retry_at";
+      var last = Number(sessionStorage.getItem(KEY) || 0);
+      if (Date.now() - last > 2e4) {
+        sessionStorage.setItem(KEY, String(Date.now()));
+        window.location.reload();
+      }
+    } catch (e2) {
+    }
+    throw e;
+  });
+}
+const AdminDashboard = dynamic(importAdminDashboard, {
   /* (ر8) ssr:false — لوحة الأدمن أضخم كومبوننت في المنصة — من غيرها
      كودها كله بيتلفّ في باندل السيرفر وبيضخّم الـ Worker فوق حد الخطة المجانية */
   ssr: false,
