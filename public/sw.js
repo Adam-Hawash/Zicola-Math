@@ -16,8 +16,10 @@
 
 /* (Z-6) PWA — كاش صفحة الأوفلاين بس
    (و154) رفع اسم الكاش لـ v3: النسخ القديمة كانت مخزّنة offline.html فيها
-   لينك احتياطي ميت (404) — تغيير الاسم بيجبر الكاش يتبنى من جديد */
-var PWA_CACHE = 'zc-pwa-v3'
+   لينك احتياطي ميت (404) — تغيير الاسم بيجبر الكاش يتبنى من جديد
+   (و155) رفع اسم الكاش لـ v4: النسخة الجديدة فيها مهلة 10 ثواني لكل
+   محاولة شبكة — تغيير الاسم بيجبر كل الأجهزة تاخد النسخة الجديدة فورًا */
+var PWA_CACHE = 'zc-pwa-v4'
 var OFFLINE_URL = '/offline.html'
 
 self.addEventListener('install', function (event) {
@@ -46,6 +48,17 @@ self.addEventListener('activate', function (event) {
 self.addEventListener('fetch', function (event) {
   var req = event.request
   if (req.mode === 'navigate' && req.url.indexOf('/api/') === -1) {
+    /* (و155) مهلة قصوى لكل محاولة شبكة — 10 ثواني بس:
+       على الأجهزة اللي كاشحها كاش QUIC الميت (السيرفر كان معلن h3 وUDP مقفول)
+       الـ fetch بيتعلق ثواني طويلة قبل ما كروم يفصل لـ TCP — ومن غير مهلة
+       كانت ٤ محاولات بيمدموا في تعليق دقيقة كاملة قبل صفحة الأوفلاين.
+       دلوقتي: كل محاولة معملة timeout فالفشل بيتكشف بسرعة والاتصال
+       الشغال (TCP) بيكسب من المحاولة اللي بعدها فورًا. */
+    function fetchWithTimeout(r, ms) {
+      var ctrl = new AbortController()
+      var t = setTimeout(function () { try { ctrl.abort() } catch (eA) {} }, ms)
+      return fetch(r, { signal: ctrl.signal }).finally(function () { clearTimeout(t) })
+    }
     /* (ر23) فشل الشبكة اللحظي مش معناه مفيش نت — ٣ محاولات إعادة متدرجة
        (٧٠٠ ثم ١٣٠٠ ثم ٢٢٠٠ms) قبل ما نطوع صفحة الأوفلاين — عشان رسالة
        «مفيش اتصال» ما تظهرش للمستر والمنصة شغالة (المستر: المنصة بتقول
@@ -58,7 +71,7 @@ self.addEventListener('fetch', function (event) {
             if (i >= 0) {
               await new Promise(function (resolve) { setTimeout(resolve, waits[i]) })
             }
-            return await fetch(req)
+            return await fetchWithTimeout(req, 10000)
           } catch (e) { /* خدعة شبكة لحظية — محاولة تانية */ }
         }
         /* (و152) عمرها ما بترجّع Response.error() — الرد الفاضي ده هو اللي
