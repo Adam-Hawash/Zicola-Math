@@ -1,6 +1,15 @@
 const PDF_WORKER_SRC = "/pdf.worker.min.mjs";
 const PDFJS_URL = ["/", "pdfjs.min.mjs"].join("");
-var runtimeImport = Function("u", "return import(u)");
+/* (و157) ممنوع Function/eval نهائيًا هنا: سياسة الأمان (CSP) على المنصة
+   script-src 'self' 'unsafe-inline' من غير 'unsafe-eval'، والسطر القديم
+   Function("u", "return import(u)") بيتحسب «تقييم نص كجافاسكريبت» فبيرمي
+   EvalError وقت تحميل الموديول — وAdminDashboard بيستورد الملف ده في
+   الأعلى، فاللوحة كلها كانت تقع بصفحة «This page couldn't load» على كل
+   جهاز بيطبّق الـ CSP. import() عادي مع تجاهل الباندلر = نفس النتيجة
+   بدون أي eval */
+var runtimeImport = function(u) {
+  return import(/* turbopackIgnore: true */ /* webpackIgnore: true */ u);
+};
 export async function openPdf(file) {
   var pdfjs = await runtimeImport(PDFJS_URL);
   if (!pdfjs) throw new Error("pdf.js \u0645\u0634 \u0645\u062A\u0627\u062D");
