@@ -3,7 +3,39 @@ import crypto from "crypto";
 import { db } from "@/lib/db";
 export const ADMIN_COOKIE = "mg_admin_sess";
 const SESSION_DAYS = 90;
+/* (و151) تدوير إجباري للسر — السر القديم اتسرّب في bundle المنصة للكل زائر
+   (اكتشفه فاحص الأمان) — أول إقلاع بعد النشر بيلد سر جديد تمامًا فكل
+   الكوكي الموقّعة بالسر القديم بتبقى ملغاة والأدمن يسجل دخول من جديد */
+var zicolaSecretRotChecked = false;
+async function ensureSecretRotatedZ2() {
+  if (zicolaSecretRotChecked) return;
+  zicolaSecretRotChecked = true;
+  try {
+    var flag = null;
+    try {
+      flag = await db.siteConfig.findUnique({ where: { key: "admin_secret_rotated_v2" } });
+    } catch (eF) {
+    }
+    if (!flag || flag.value !== "1") {
+      var rnd = crypto.randomBytes(32).toString("hex");
+      try {
+        await db.siteConfig.upsert({
+          where: { key: "admin_session_secret" },
+          update: { value: rnd, updatedAt: /* @__PURE__ */ new Date() },
+          create: { key: "admin_session_secret", value: rnd }
+        });
+      } catch (eR) {
+      }
+      try {
+        await db.siteConfig.create({ data: { key: "admin_secret_rotated_v2", value: "1" } });
+      } catch (eC) {
+      }
+    }
+  } catch (e) {
+  }
+}
 export async function getSessionSecret() {
+  await ensureSecretRotatedZ2();
   var envSecret = String(process.env.ADMIN_SESSION_SECRET || "");
   if (envSecret.length >= 16) return envSecret;
   try {
