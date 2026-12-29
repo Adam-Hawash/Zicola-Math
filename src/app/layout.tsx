@@ -61,7 +61,25 @@ export default async function RootLayout({
   try {
     var cfgModule = await import("@/lib/site-config");
     var configs = await cfgModule.getSiteConfigRaw();
-    initialConfig = { ...configs };
+    /* (و157) التحصين الأمني الحرج — منقولة من منصة مستر وائل (و151) بالحرف:
+       منع أي أسرار من الوصول للمتصفح إطلاقًا — admin_session_secret (سر
+       توقيع جلسات الأدمن) وأي مفتاح شكله سر/توكن/باسورد/ويبهوك ما يخرجش
+       من السيرفر أبدًا — نفس فلترة الأسرار بتاعة مسارات الـ API */
+    var SECRET_CONFIG_KEYS = ["admin_session_secret", "msg_channel", "session_secret", "student_session_secret", "pw_vault_backfill_v1", "admin_session_epoch"];
+    var SECRET_KEY_PATTERN = /apikey|secret|token|password|webhook|private|bearer|credential|vapidprivate|pwd|device/i;
+    var SYSTEM_KEYS = ["adminsessionsecret", "sessionsecretv1", "studentsessionsecret", "pwdsecurev1", "pwdforcereset", "deviceresetv5", "adminsecretrotatedv1", "adminsecretrotatedv2", "msgchannel", "adminsessionepoch", "pwvaultbackfillv1", "logintablev1", "logintimeoutv1"];
+    var JUNK_KEYS = ["id", "isadmin", "role", "name", "totalpoints", "testcheckonly"];
+    var layoutIsSecretKey = function(key) {
+      var k = String(key || "").toLowerCase().replace(/[\s_-]+/g, "");
+      if (SECRET_CONFIG_KEYS.indexOf(String(key || "")) !== -1) return true;
+      if (SYSTEM_KEYS.indexOf(k) !== -1) return true;
+      if (JUNK_KEYS.indexOf(k) !== -1) return true;
+      return SECRET_KEY_PATTERN.test(k);
+    };
+    for (var cfgKey in configs) {
+      if (layoutIsSecretKey(cfgKey)) continue;
+      initialConfig[cfgKey] = configs[cfgKey];
+    }
   } catch (e) {
   }
   var faviconUrl = initialConfig.favicon_url || "/images/the-scholar-favicon.png";
@@ -138,7 +156,12 @@ export default async function RootLayout({
         {
     /* Inject config server-side for instant client access */
   }
-        <script
+                <script
+    dangerouslySetInnerHTML={{
+      __html: "(function(){try{var rx=/(?:\\+?20|0)?1[0125][0-9]{8}/g;var clean=function(s){try{return String(s).replace(rx,'01**** ****')}catch(e){return s}};var wrap=function(fn){if(typeof fn!=='function')return fn;return function(){try{var a=Array.prototype.slice.call(arguments||[]);for(var i=0;i<a.length;i++){if(typeof a[i]==='string')a[i]=clean(a[i]);else if(a[i]&&typeof a[i]==='object'){try{a[i]=JSON.parse(clean(JSON.stringify(a[i])))}catch(e2){}}}return fn.apply(console,a)}catch(e3){try{return fn.apply(console,arguments)}catch(e4){}}}};try{console.log=wrap(console.log);console.warn=wrap(console.warn);console.error=wrap(console.error);console.info=wrap(console.info);console.debug=wrap(console.debug)}catch(e5){}}catch(e){}});"
+    }}
+  />
+<script
     dangerouslySetInnerHTML={{
       __html: "window.__INITIAL_CONFIG__=" + JSON.stringify(initialConfig)
     }}

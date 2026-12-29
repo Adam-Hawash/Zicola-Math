@@ -575,6 +575,25 @@ export async function GET(request) {
     var studentsWithStats = students.map(function(s) {
       return { ...s, grade: displayGrade(s.grade), watchedVideoCount: watchMap[s.id] || 0, lastDeviceBlock: blockMap[s.id] || null };
     });
+    /* (و157) خزنة — الباسورد الصريح للوحة الأدمن بس (الراوت ده محمي بجلسة
+       الأدمن الموقعة) + الترميم الآلي بيشتغل مع أول فتح للوحة + عمود password
+       بيتشال من الرد تمامًا عشان ما يتسرّبش حاش أو نص */
+    try {
+      kickPasswordVaultBackfill();
+    } catch (eK) {
+    }
+    for (var pvi2 = 0; pvi2 < studentsWithStats.length; pvi2++) {
+      try {
+        var pwOut2 = await adminPasswordOut(studentsWithStats[pvi2]);
+        studentsWithStats[pvi2].adminPassword = pwOut2.password;
+        studentsWithStats[pvi2].passwordIsHashed = pwOut2.passwordIsHashed;
+      } catch (eP) {
+        studentsWithStats[pvi2].adminPassword = "";
+        studentsWithStats[pvi2].passwordIsHashed = false;
+      }
+      delete studentsWithStats[pvi2].password;
+      delete studentsWithStats[pvi2].passwordEnc;
+    }
     return NextResponse.json({
       students: studentsWithStats,
       total,

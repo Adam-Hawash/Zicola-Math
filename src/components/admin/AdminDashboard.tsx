@@ -1165,19 +1165,23 @@ function StudentsManager({ onStatsRefresh, onViewImage }) {
     /* (2026-و29) طلب المستر الحرفي: الرقم والباسورد اللي الطالب دخل بيه
        ظاهرين في اللوحة عشان نساعده لما ينسى — زرار نسخ جنب كل واحد */
   }
-                    {s.password ? <button
+                    {
+    /* (و157) خزنة — الباسورد الصريح من الخزنة (s.adminPassword) مش الحاش
+       — نص صريح قابل للنسخ وإعطائه للطالب زي ما هو */
+  }
+                    {s.adminPassword ? <button
     type="button"
     className="text-[10px] font-mono bg-muted hover:bg-muted/70 border border-border rounded px-1.5 py-0.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
     title="اضغط لنسخ كلمة السر"
     onClick={function() {
       try {
-        navigator.clipboard.writeText(String(s.password || ""));
+        navigator.clipboard.writeText(String(s.adminPassword || ""));
         toast.success("\u062A\u0645 \u0646\u0633\u062E \u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631 \u2014 \u0627\u0628\u0639\u062A\u0647\u0627 \u0644\u0644\u0637\u0627\u0644\u0628");
       } catch (e) {
-        toast.error("\u0627\u0646\u0633\u062E\u0647\u0627 \u064A\u062F\u0648\u064A\u064B\u0627: " + s.password);
+        toast.error("\u0627\u0646\u0633\u062E\u0647\u0627 \u064A\u062F\u0648\u064A\u064B\u0627: " + s.adminPassword);
       }
     }}
-  >🔑 {s.password}</button> : <span className="text-[10px] text-muted-foreground">🔑 —</span>}
+  >🔑 {s.adminPassword}</button> : s.passwordIsHashed ? <span className="text-[10px] text-muted-foreground">🔑 بتظهر أول ما الطالب يدخل تاني</span> : <span className="text-[10px] text-muted-foreground">🔑 —</span>}
                   </div>
                   <p className="text-xs text-muted-foreground">ولي الأمر: {s.parentName} <span dir="ltr">({s.parentPhone})</span></p>
                   <div className="flex items-center gap-3 flex-wrap">
