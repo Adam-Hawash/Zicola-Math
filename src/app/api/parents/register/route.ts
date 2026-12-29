@@ -3,6 +3,7 @@ import { db, safeWrite } from "@/lib/db";
 import { ensureParentStudentTable, linkParentStudent } from "@/lib/parent-students";
 import { rateLimitRequest, clientIp } from "@/lib/rate-limit";
 import { passwordMatches, storePassword } from "@/lib/student-auth";
+import { encPw } from "@/lib/password-vault";
 var parentDdlDone = null;
 function ensureParentTable() {
   if (!parentDdlDone) {
@@ -302,13 +303,14 @@ export async function POST(request) {
     var parentNameDefault = String(student.parentName || "").trim() || "\u0648\u0644\u064A \u0623\u0645\u0631 " + String(student.name || "").split(" ")[0];
     var created = null;
     try {
+      var pwEncPar = await encPw(storePassword(parentPassword));
       created = await safeWrite(function() {
         return db.parent.create({
           data: {
             name: parentNameDefault,
             phone: parentPhoneNorm,
-            /* (و150 التحصين) كلمة سر الطالب بتتخزن نص صريح منسّق — تظهر للمستر
-               في لوحة التحكم زي ما ولي الأمر كتبها بالظبط */
+            /* (و140) نسخة الخزنة — AES-256-GCM قابلة للعرض للأدمن بس */
+            ...(pwEncPar ? { passwordEnc: pwEncPar } : {}),
             password: storePassword(parentPassword),
             studentId: student.id
           }

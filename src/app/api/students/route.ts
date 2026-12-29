@@ -4,7 +4,9 @@ import { db, safeWrite } from "@/lib/db";
 import { makeLibsqlClient, ensureSchema } from "@/lib/ensure-schema";
 import { verifyAdminRequest } from "@/lib/admin-session";
 import { rateLimitRequest, clientIp } from "@/lib/rate-limit";
-import { passwordMatches, storePassword } from "@/lib/student-auth";
+import { passwordMatches, storePassword, hashPassword, looksHashed } from "@/lib/student-auth";
+import { checkLock, recordLoginFail, recordLoginSuccess, lockMessage } from "@/lib/login-lockout";
+import { encPw, adminPasswordOut } from "@/lib/password-vault";
 import { createStudentToken, getStudentSessionSecret, STUDENT_COOKIE, studentCookieOptions } from "@/lib/student-session";
 var schemaReady = null;
 function ensureStudentSchema() {
@@ -275,6 +277,18 @@ export async function GET(request) {
           }
         }
         if (!student) {
+          /* (و140) قفل تصاعدي — الرقم الغلط كمان بيعدّ ضمن المحاولات */
+          try {
+            var lockNF = await checkLock(phoneNorm);
+            if (lockNF.locked) {
+              return NextResponse.json({ students: [], total: 0, page: 1, pageSize: 1, totalPages: 0, reason: "wrong_password", error: lockMessage(lockNF) }, { status: 429, headers: noStore });
+            }
+            var nf = await recordLoginFail(phoneNorm);
+            if (nf.lockedNow) {
+              return NextResponse.json({ students: [], total: 0, page: 1, pageSize: 1, totalPages: 0, reason: "wrong_password", error: nf.message }, { status: 429, headers: noStore });
+            }
+          } catch (eLNF) {
+          }
           /* التحصين v2: الرد بقى 403 Forbidden — مفيش أي بيانات،
              ومن غير حقل error عشان بوابة ولي الأمر في الواجهة تشتغل زي ما هي */
           return NextResponse.json({ students: [], total: 0, page: 1, pageSize: 1, totalPages: 0, reason: "not_found" }, { status: 403, headers: noStore });
@@ -285,6 +299,14 @@ export async function GET(request) {
           message: "محاولات دخول كتير أوي على الرقم ده — استنى دقيقة وجرّب تاني"
         });
         if (loginBlockedAcc) return loginBlockedAcc;
+        /* (و140) قفل تصاعدي للرقم ده — 5 غلطات = 5 دقايق ثم 20 ثم 80... */
+        try {
+          var lockAcc = await checkLock(phoneNorm);
+          if (lockAcc.locked) {
+            return NextResponse.json({ students: [], total: 0, page: 1, pageSize: 1, totalPages: 0, reason: "wrong_password", error: lockMessage(lockAcc) }, { status: 429, headers: noStore });
+          }
+        } catch (eLA) {
+        }
         var normPwd = function(v) {
           var t = String(v || "");
           t = t.replace(/[٠-٩]/g, function(d) {
@@ -301,7 +323,35 @@ export async function GET(request) {
         var storedPw = String(student.password || "");
         var pwOk = passwordMatches(storedPw, password);
         if (!password || !pwOk) {
+          /* (و140) غلطة الكلمة بتتعدّ في القفل التصاعدي */
+          try {
+            var fAcc = await recordLoginFail(phoneNorm);
+            if (fAcc.lockedNow) {
+              return NextResponse.json({ students: [], total: 0, page: 1, pageSize: 1, totalPages: 0, reason: "wrong_password", error: fAcc.message }, { status: 429, headers: noStore });
+            }
+          } catch (eLF) {
+          }
           return NextResponse.json({ students: [], total: 0, page: 1, pageSize: 1, totalPages: 0, reason: "wrong_password" }, { status: 403, headers: noStore });
+        }
+        /* (و140) الدخول الصح بيمسح القفل — والخزنة بتمسك النص الصريح */
+        try {
+          recordLoginSuccess(phoneNorm);
+        } catch (eLS) {
+        }
+        try {
+          if (!String(student.passwordEnc || "")) {
+            var vaultPlain = looksHashed(String(student.password || ""))
+              ? storePassword(password)
+              : String(student.password || "");
+            if (vaultPlain) {
+              var vaultEnc = await encPw(vaultPlain);
+              if (vaultEnc) {
+                await db.student.update({ where: { id: student.id }, data: { passwordEnc: vaultEnc } });
+                student.passwordEnc = vaultEnc;
+              }
+            }
+          }
+        } catch (eVault) {
         }
         var st = student.status;
         if (st === "rejected" || st === "refused") {
@@ -612,10 +662,11 @@ export async function POST(request) {
           status,
           parentName,
           parentPhone,
-          /* (و150 التحصين) كلمة السر بتتخزن نص صريح منسّق — طلب المستر:
-             لازم تظهر له في لوحة التحكم زي ما الطالب كتبها بالظبط،
-             والمقارنة بتظل مطبّعة فالإدخال بأي شكل بيدخل عادي */
-          password: storePassword(password),
+          /* (و140 خزنة كلمات السر) التخزين الآمن: حاش bcrypt للمقارنة
+             + نسخة AES للعرض للأدمن بس — زي و156 بالحرف: القاعدة ما فيهاش
+             نص صريح، واللوحة بتعرض الكلمة زي ما الطالب كتبها بالظبط */
+          password: hashPassword(password),
+          passwordEnc: await encPw(storePassword(password)),
           deviceId,
           deviceFp,
           deviceTraits,

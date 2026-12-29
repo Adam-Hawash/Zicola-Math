@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db, safeWrite } from "@/lib/db";
 import { makeLibsqlClient, ensureSchema } from "@/lib/ensure-schema";
 import { ADMIN_COOKIE, createAdminToken, getSessionSecret } from "@/lib/admin-session";
+import { checkLock, recordLoginFail, recordLoginSuccess, lockMessage } from "@/lib/login-lockout";
 import bcrypt from "bcryptjs";
 function looksHashed(s) {
   return /^\$2[aby]\$/.test(String(s || "")) || /^\$argon2/.test(String(s || ""));
@@ -74,6 +75,15 @@ export async function POST(request) {
   var cleanEmail = squash(email);
   var cleanPassword = squash(password);
   var ip = clientIp(request);
+  /* (و140) قفل تصاعدي في قاعدة البيانات — 5 غلطات = 5 دقايق، وبعد كده
+     كل غلطة بتقفل المرحلة التالية (20 د، 80 د...) — الأرقام من اللوحة */
+  try {
+    var lock = await checkLock(cleanEmail);
+    if (lock.locked) {
+      return NextResponse.json({ error: lockMessage(lock) }, { status: 429 });
+    }
+  } catch (eL) {
+  }
   try {
     var rec = failLog[ip];
     if (rec && rec.until > Date.now()) {
@@ -84,6 +94,7 @@ export async function POST(request) {
   }
   var deny = function(msg) {
     try {
+      recordLoginFail(cleanEmail).catch(function() {});
       var now = Date.now();
       var r = failLog[ip];
       if (!r || now - r.firstAt > FAIL_WINDOW) {
@@ -202,8 +213,12 @@ export async function POST(request) {
       }
     } catch (eH) {
     }
+    try {
+      recordLoginSuccess(cleanEmail);
+    } catch (eLS) {
+    }
     var secret = await getSessionSecret();
-    var token = createAdminToken(String(admin.id), secret);
+    var token = await createAdminToken(String(admin.id), secret);
     var isHttps = false;
     try {
       isHttps = (request.headers.get("x-forwarded-proto") || "") === "https" || (new URL(request.url).protocol || "") === "https:";
@@ -221,7 +236,7 @@ export async function POST(request) {
       sameSite: "lax",
       secure: isHttps,
       path: "/",
-      maxAge: 90 * 24 * 60 * 60
+      maxAge: 12 * 60 * 60 /* (و140) 12 ساعة — بالوقت مش بالجهاز */
     });
     return res;
   } catch (error) {

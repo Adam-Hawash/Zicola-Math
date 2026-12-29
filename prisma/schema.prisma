@@ -21,6 +21,8 @@ model Student {
   name         String
   phone        String            @unique
   password     String            @default("")
+  // (و140) خزنة كلمات السر: نسخة AES-256-GCM من النص الصريح — بتظهر للأدمن بس
+  passwordEnc  String            @default("")
   grade        String
   status       String            @default("pending")
   parentName   String            @default("")
@@ -58,6 +60,8 @@ model Parent {
   name      String   @default("")
   phone     String   @unique
   password  String   @default("")
+  // (و140) خزنة كلمات السر: نسخة AES-256-GCM — للأدمن بس
+  passwordEnc String  @default("")
   studentId String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -491,4 +495,16 @@ model ParentPushSubscription {
   updatedAt DateTime @updatedAt
 
   @@index([parentId])
+}
+
+// (و140) قفل محاولات الدخول التصاعدي — في القاعدة مش الذاكرة
+model LoginThrottle {
+  id             String   @id @default(cuid())
+  subject        String   @unique
+  failCount      Int      @default(0)
+  lockStage      Int      @default(0)
+  lockedUntilSec Int      @default(0)
+  totalFails     Int      @default(0)
+  lastFailAtSec  Int      @default(0)
+  updatedAt      DateTime @updatedAt
 }

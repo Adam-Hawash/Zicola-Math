@@ -56,6 +56,9 @@ export var SCHEMA_TABLES = [
      اللي احنا بنحطها» — الأمام سؤال والظهر إجابة (بالإنجليزي) والطالب
      بيتحدي عليها بنفس مؤقت الفلاش كاردز ولوحة الشرف */
   "CREATE TABLE IF NOT EXISTS FlashcardCard (id TEXT PRIMARY KEY, fileName TEXT DEFAULT '', front TEXT NOT NULL, back TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  /* (و140) قفل محاولات الدخول التصاعدي — في القاعدة مش الذاكرة — الأوقات بالثواني */
+  "CREATE TABLE IF NOT EXISTS LoginThrottle (id TEXT PRIMARY KEY, subject TEXT NOT NULL UNIQUE, failCount INTEGER NOT NULL DEFAULT 0, lockStage INTEGER NOT NULL DEFAULT 0, lockedUntilSec INTEGER NOT NULL DEFAULT 0, totalFails INTEGER NOT NULL DEFAULT 0, lastFailAtSec INTEGER NOT NULL DEFAULT 0, updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS idx_lt_subject ON LoginThrottle(subject)",
   /* (2026-و89) اشتراكات Web Push لولي الأمر — الإشعار الخارجي بقى إشعار براوزر حقيقي
      (مش واتساب — طلب المستر) — كل صف = جهاز مشترك لرقم ولي أمر مطبّع */
   "CREATE TABLE IF NOT EXISTS ParentPushSubscription (id TEXT PRIMARY KEY, parentId TEXT NOT NULL DEFAULT '', endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL DEFAULT '', auth TEXT NOT NULL DEFAULT '', userAgent TEXT NOT NULL DEFAULT '', createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
@@ -125,6 +128,9 @@ var SCHEMA_COLUMNS = [
   ["Payment", "reviewedBy", "TEXT", "DEFAULT ''"],
   // (2026-و29) نظام المجموعات — عمود مجموعة الطالب + استهداف المجموعات للامتحانات والواجبات
   ["Student", "groupId", "TEXT", "DEFAULT ''"],
+  /* (و140) خزنة كلمات السر — AES-256-GCM قابل للفك للأدمن فقط */
+  ["Student", "passwordEnc", "TEXT", "NOT NULL DEFAULT ''"],
+  ["Parent", "passwordEnc", "TEXT", "NOT NULL DEFAULT ''"],
   ["Exam", "targetGroupIds", "TEXT", "DEFAULT ''"],
   ["Homework", "targetGroupIds", "TEXT", "DEFAULT ''"],
   // (و43) الكتب بلينك خارجي — عمود sourceUrl لجدول Book (التخزين على الدرايف مش في القاعدة)
