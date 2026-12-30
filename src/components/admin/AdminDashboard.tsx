@@ -1168,7 +1168,11 @@ function StudentsManager({ onStatsRefresh, onViewImage }) {
   }
                     {
     /* (و157) خزنة — الباسورد الصريح من الخزنة (s.adminPassword) مش الحاش
-       — نص صريح قابل للنسخ وإعطائه للطالب زي ما هو */
+       — نص صريح قابل للنسخ وإعطائه للطالب زي ما هو
+       (و159) اللي حاشه قديم رجع زي منصة ماث جينيس بالحرف بطلب المستر:
+       «في منصة ديكولا انا عاوز الباسوردات ظاهرة كلها عشان لو حد نسيها
+       زي ما منصة جينيس» — كلمته بتظهر أوتوماتيك أول ما الطالب يدخل
+       تاني (بتتسجل من دخوله في الخزنة)، أو يدوس ويكتب كلمة سر جديدة */
   }
                     {s.adminPassword ? <button
     type="button"
@@ -1185,7 +1189,7 @@ function StudentsManager({ onStatsRefresh, onViewImage }) {
   >🔑 {s.adminPassword}</button> : s.passwordIsHashed ? <button
     type="button"
     className="text-[10px] font-mono bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 rounded px-1.5 py-0.5 text-amber-600 dark:text-amber-400 transition-colors cursor-pointer"
-    title="كلمة السر متخزنة حاش من نسخة قديمة — اضغط واكتب كلمة سر جديدة تظهر وتتنسخ عادي"
+    title="كلمة السر متخزنة حاش من نسخة قديمة — أول ما الطالب يدخل تاني هتظهر هنا أوتوماتيك، أو اضغط تكتب كلمة سر جديدة تظهر وتتنسخ عادي"
     onClick={async function() {
       var np = "";
       try { np = window.prompt("كلمة السر الجديدة للطالب «" + (s.name || "") + "» — اكتبها وهي هتتخزن متشفّرة وتظهر هنا زي أي كلمة سر عادي:", "") || ""; } catch (eP) { np = ""; }
@@ -1203,7 +1207,7 @@ function StudentsManager({ onStatsRefresh, onViewImage }) {
         toast.error("حصل خطأ في الاتصال — جرّب تاني");
       }
     }}
-  >🔒 متشفّرة — دوس واكتب كلمة سر جديدة</button> : <span className="text-[10px] text-muted-foreground">🔑 —</span>}
+  >🔒 متشفّرة — بتظهر أول ما الطالب يدخل تاني</button> : <span className="text-[10px] text-muted-foreground">🔑 —</span>}
                   </div>
                   <p className="text-xs text-muted-foreground">ولي الأمر: {s.parentName} <span dir="ltr">({s.parentPhone})</span></p>
                   <div className="flex items-center gap-3 flex-wrap">

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { storePassword } from "@/lib/student-auth";
+import { storePassword, hashPassword } from "@/lib/student-auth";
 import { encPw } from "@/lib/password-vault";
 import { db, safeWrite } from "@/lib/db";
 import { verifyAdminRequest } from "@/lib/admin-session";
@@ -77,13 +77,16 @@ export async function PUT(request, { params }) {
        «انا عاوز كل الباسوردات مظبوطة زي في ماث جينيس»: الأدمن يحط كلمة
        جديدة للطالب اللي كلمته متخزنة حاش من نسخة قديمة — بتتخزن حاش
        bcrypt للتحقق + نسخة AES للعرض فتظهر في اللوحة فورًا وتتنسخ عادي */
+    /* (و159) تصليح و158 — نمط ماث جينيس بالحرف زي راوت إنشاء الطالب:
+       حاش bcrypt للمقارنة (hashPassword) + نسخة AES للنص المنسّق
+       (storePassword) — عمود password مفيهوش نص صريح أبدًا */
     if (typeof body.password === "string" && body.password.trim()) {
       var newPw = String(body.password).trim();
       if (newPw.length < 4) {
         return NextResponse.json({ error: "\u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631 \u0644\u0627\u0632\u0645 4 \u062D\u0631\u0648\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" }, { status: 400 });
       }
-      updateData.password = storePassword(newPw);
-      updateData.passwordEnc = await encPw(newPw);
+      updateData.password = hashPassword(newPw);
+      updateData.passwordEnc = await encPw(storePassword(newPw));
     }
 if (body.resetDevice === true) {
       updateData.deviceId = "";
