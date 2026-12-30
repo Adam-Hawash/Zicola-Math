@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { SecurityVaultPanel } from "./SecurityVaultPanel";
+/* (و158) تاب «الأمان/سيكيورتي» اتمسح خالص بطلب المستر — الباسوردات ظاهرة مفكوكة في تاب الطلاب نفسه (نمط ماث جينيس) من غير أي مفتاح ولا كود زمني */
 import { RejectedStudentsPanel } from "./RejectedStudentsPanel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -500,7 +500,6 @@ export function AdminDashboard() {
         <Tabs value={adminTab} onValueChange={setAdminTab} className="space-y-6">
           <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/50 p-1">
             <TabsTrigger value="students" className="text-xs sm:text-sm gap-1"><Users className="h-4 w-4" /><span className="hidden sm:inline">{T("\u0627\u0644\u0637\u0644\u0627\u0628", "Students")}</span></TabsTrigger>
-            <TabsTrigger value="security-vault" className="text-xs sm:text-sm gap-1 text-emerald-600 dark:text-emerald-400"><KeyRound className="h-4 w-4" /><span className="hidden sm:inline">{T("\u0627\u0644\u0623\u0645\u0627\u0646", "Security")}</span></TabsTrigger>
             <TabsTrigger value="rejected-students" className="text-xs sm:text-sm gap-1 text-red-600 dark:text-red-400"><ShieldBan className="h-4 w-4" /><span className="hidden sm:inline">{T("\u0627\u0644\u0645\u0631\u0641\u0648\u0636\u064A\u0646", "Rejected")}</span></TabsTrigger>
             {
     /* (2026-ز19) تاب أولياء الأمور — مين موجود ومين ابنه — زي وائل */
@@ -550,7 +549,6 @@ export function AdminDashboard() {
           </TabsList>
 
           <TabsContent value="students"><StudentsManager onStatsRefresh={fetchStats} onViewImage={setImageModalSrc} /></TabsContent>
-          <TabsContent value="security-vault"><SecurityVaultPanel /></TabsContent>
           <TabsContent value="rejected-students"><RejectedStudentsPanel onStatsRefresh={fetchStats} /></TabsContent>
           {
     /* (2026-ز19) تاب أولياء الأمور */
@@ -1181,7 +1179,28 @@ function StudentsManager({ onStatsRefresh, onViewImage }) {
         toast.error("\u0627\u0646\u0633\u062E\u0647\u0627 \u064A\u062F\u0648\u064A\u064B\u0627: " + s.adminPassword);
       }
     }}
-  >🔑 {s.adminPassword}</button> : s.passwordIsHashed ? <span className="text-[10px] text-muted-foreground">🔑 بتظهر أول ما الطالب يدخل تاني</span> : <span className="text-[10px] text-muted-foreground">🔑 —</span>}
+  >🔑 {s.adminPassword}</button> : s.passwordIsHashed ? <button
+    type="button"
+    className="text-[10px] font-mono bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 rounded px-1.5 py-0.5 text-amber-600 dark:text-amber-400 transition-colors cursor-pointer"
+    title="كلمة السر متخزنة حاش من نسخة قديمة — اضغط واكتب كلمة سر جديدة تظهر وتتنسخ عادي"
+    onClick={async function() {
+      var np = "";
+      try { np = window.prompt("كلمة السر الجديدة للطالب «" + (s.name || "") + "» — اكتبها وهي هتتخزن متشفّرة وتظهر هنا زي أي كلمة سر عادي:", "") || ""; } catch (eP) { np = ""; }
+      np = String(np).trim();
+      if (!np) return;
+      try {
+        const rr = await fetch("/api/students/" + s.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: np }) });
+        if (rr.ok) {
+          toast.success("تم تحديث كلمة السر — دلوقتي ظاهرة عادي");
+          loadStudents(false);
+        } else {
+          toast.error("فشل تحديث كلمة السر — جرّب تاني");
+        }
+      } catch (eR) {
+        toast.error("حصل خطأ في الاتصال — جرّب تاني");
+      }
+    }}
+  >🔒 متشفّرة — دوس واكتب كلمة سر جديدة</button> : <span className="text-[10px] text-muted-foreground">🔑 —</span>}
                   </div>
                   <p className="text-xs text-muted-foreground">ولي الأمر: {s.parentName} <span dir="ltr">({s.parentPhone})</span></p>
                   <div className="flex items-center gap-3 flex-wrap">

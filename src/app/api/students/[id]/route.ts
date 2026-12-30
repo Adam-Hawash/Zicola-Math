@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { storePassword } from "@/lib/student-auth";
+import { encPw } from "@/lib/password-vault";
 import { db, safeWrite } from "@/lib/db";
 import { verifyAdminRequest } from "@/lib/admin-session";
 async function guardAdmin() {
@@ -71,7 +73,19 @@ export async function PUT(request, { params }) {
     if (status) updateData.status = status;
     if (typeof isPaidAccess === "boolean") updateData.isPaidAccess = isPaidAccess;
     if (typeof body.allowAllDevices === "boolean") updateData.allowAllDevices = body.allowAllDevices;
-    if (body.resetDevice === true) {
+        /* (و158) تغيير كلمة السر من اللوحة — نمط ماث جينيس بطلب المستر
+       «انا عاوز كل الباسوردات مظبوطة زي في ماث جينيس»: الأدمن يحط كلمة
+       جديدة للطالب اللي كلمته متخزنة حاش من نسخة قديمة — بتتخزن حاش
+       bcrypt للتحقق + نسخة AES للعرض فتظهر في اللوحة فورًا وتتنسخ عادي */
+    if (typeof body.password === "string" && body.password.trim()) {
+      var newPw = String(body.password).trim();
+      if (newPw.length < 4) {
+        return NextResponse.json({ error: "\u0643\u0644\u0645\u0629 \u0627\u0644\u0633\u0631 \u0644\u0627\u0632\u0645 4 \u062D\u0631\u0648\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" }, { status: 400 });
+      }
+      updateData.password = storePassword(newPw);
+      updateData.passwordEnc = await encPw(newPw);
+    }
+if (body.resetDevice === true) {
       updateData.deviceId = "";
       updateData.deviceFp = "";
       updateData.deviceTraits = "";
