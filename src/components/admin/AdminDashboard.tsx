@@ -802,7 +802,10 @@ function StudentsManager({ onStatsRefresh, onViewImage }) {
   const gradesList = useGradesList();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("pending");
+  /* (و159) تاب الطلاب بيفتح على «الكل» — بطلب المستر: «خلي الطلاب باينين تاني
+     بنفس كل الحاجات بتاعتهم». قبل كده كان بيقف على فلتر «بانتظار»، وكل الطلبة
+     معتمدين فالقايمة كانت بتطلع فاضية («لا يوجد طلاب») مع إن الحسابات موجودة. */
+  const [filter, setFilter] = useState("all");
   const [filterGrade, setFilterGrade] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [studentProgress, setStudentProgress] = useState(null);
